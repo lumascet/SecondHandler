@@ -1250,7 +1250,7 @@ wheels = [
 
 [[package]]
 name = "secondhandler"
-version = "0.5.3"
+version = "0.5.7"
 source = { virtual = "." }
 dependencies = [
     { name = "apscheduler" },
