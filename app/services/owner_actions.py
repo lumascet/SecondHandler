@@ -34,10 +34,15 @@ def settle_draft(d: Draft | None, line: str) -> None:
     telegram.settle_later([ha_actions.tag_for(d.id), chats.message_tag(d.conversation_id)], line, url)
 
 
-def set_hit_state(hit_ids: Iterable[int], state: str, *, settle: bool = True) -> list[Hit]:
+VOTES = ("like", "super", "dislike")     # a swipe: like (taste only), super like (would buy: kept), dislike
+
+
+def set_hit_state(hit_ids: Iterable[int], state: str, *, settle: bool = True, vote: str | None = None) -> list[Hit]:
     """Set the hits' state and do what follows: kept / ignored -> the agent's taste (services/taste.py) and, with
     `settle`, their Telegram messages; anything but new -> the push goes off the phone; kept -> its photos are kept.
-    `settle` False for the bot's own button (that message already lost its buttons). Returns the hits changed."""
+    `settle` False for the bot's own button (that message already lost its buttons). `vote` (VOTES, a swipe) is the
+    verdict the taste keeps: a like only marks the hit seen, a super like keeps it as one the owner would buy.
+    Returns the hits changed."""
     from app.services import search_agents, taste
     if state not in HIT_STATES:
         raise ValueError(state)
@@ -51,11 +56,14 @@ def set_hit_state(hit_ids: Iterable[int], state: str, *, settle: bool = True) ->
             db.refresh(h)
     if not hits:
         return hits
-    if state in ("saved", "ignored"):
+    if vote in VOTES:
+        for h in hits:
+            taste.record(h, vote != "dislike", would_buy={"like": False, "super": True}.get(vote))
+    elif state in ("saved", "ignored"):
         for h in hits:
             taste.record(h, state == "saved")
-        if settle:
-            settle_hits(hits, state)
+    if state in ("saved", "ignored") and settle:
+        settle_hits(hits, state)
     if state != "new":
         search_agents.pushes_seen(hits)
     if state == "saved":

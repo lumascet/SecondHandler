@@ -185,6 +185,9 @@ class HitVote(SQLModel, table=True):
     body: str | None = None                        # the start of the ad's text
     reason: str | None = None                      # Claude's screening note at the time, if any
     liked: bool
+    # a liked hit: True = super like (the owner would buy it / bought it; the hit is kept), False = a like (a good deal
+    # that interests, not one to buy; only the taste is kept, not the ad), None = kept with Save (before the two)
+    would_buy: bool | None = None
     created_at: datetime = Field(default_factory=utcnow)
 
 

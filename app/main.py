@@ -1336,8 +1336,8 @@ async def hit_state(request: Request, hit_id: int, state: str = Form(...)):
 
 @app.get("/hits/swipe", response_class=HTMLResponse)
 async def hits_swipe(request: Request, agent_id: int | None = None):
-    """The new hits one at a time: swipe right to save, left to discard (Tinder-like). Each verdict is kept for the
-    agent's taste (services/taste.py)."""
+    """The new hits one at a time: swipe right to like (taste only), up to super like (would buy: saved), left to
+    discard (Tinder-like). Each verdict is kept for the agent's taste (services/taste.py)."""
     with session() as db:
         q = select(Hit).where(Hit.state == "new")
         if agent_id:
@@ -1348,10 +1348,14 @@ async def hits_swipe(request: Request, agent_id: int | None = None):
 
 
 @app.post("/hits/{hit_id}/vote")
-async def hit_vote(hit_id: int, liked: str = Form(...)):
-    """A swipe: right saves the hit, left discards it (ignored); both are kept for the agent's taste."""
-    like = liked in ("1", "true", "yes")
-    hits = owner_actions.set_hit_state([hit_id], "saved" if like else "ignored")
+async def hit_vote(hit_id: int, liked: str = Form(""), vote: str = Form("")):
+    """A swipe, kept for the agent's taste: right (like) a good deal that interests but is not one to buy – the hit is
+    only marked seen, the ad not kept; up (super like) one the owner would buy – the hit is saved; left discards it
+    (ignored). An older page sends liked=1/0: a like / a discard."""
+    if vote not in owner_actions.VOTES:
+        vote = "like" if liked in ("1", "true", "yes") else "dislike"
+    state = {"like": "seen", "super": "saved", "dislike": "ignored"}[vote]
+    hits = owner_actions.set_hit_state([hit_id], state, vote=vote)
     if not hits:
         raise HTTPException(404)
     return JSONResponse({"ok": True, "state": hits[0].state})

@@ -4,7 +4,7 @@
 {% if error %}<p class="m-0 text-[12.5px] text-warning" data-refine-error>{{ error }}</p>
 {% elif p %}
 <div class="flex flex-col gap-2 rounded-lg border border-primary/40 bg-base-100 px-3 py-2.5" data-refine-proposal>
-  <span class="text-[12px] text-muted">{{ _("From {liked} saved and {disliked} discarded hits:", liked=p.liked, disliked=p.disliked) }}</span>
+  <span class="text-[12px] text-muted">{{ _("From {liked} liked ({super} you would buy) and {disliked} discarded hits:", liked=p.liked, super=p.super or 0, disliked=p.disliked) }}</span>
   <p class="m-0 text-[13px] whitespace-pre-line" data-refine-brief>{{ p.brief }}</p>
   {% if p.changes %}<ul class="m-0 list-disc pl-5 text-[12.5px] text-muted">{% for c in p.changes %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}
   <div class="flex flex-wrap gap-2">

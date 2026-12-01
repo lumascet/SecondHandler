@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui %}
-{# The new hits one at a time (GET /hits/swipe): swipe right (or ♥, →) saves, left (or ✕, ←) discards; each verdict
-   goes to POST /hits/<id>/vote and is kept for the agent's taste (services/taste.py, "Refine with my swipes"). The
-   cards are all on the page; the top one moves with the finger or mouse and flies out past a threshold. #}
+{# The new hits one at a time (GET /hits/swipe): right (or ♥, →) likes – a good deal that interests, not one to buy:
+   only the taste keeps it, the hit is marked seen; up (or ★, ↑) is a super like – one you would buy: the hit is
+   saved; left (or ✕, ←) discards. Each verdict goes to POST /hits/<id>/vote and is kept for the agent's taste
+   (services/taste.py, "Refine with my swipes"). The cards are all on the page; the top one moves with the finger or
+   mouse and flies out past a threshold. #}
 {% block title %}{{ _("Swipe") }} · SecondHandler{% endblock %}
 {% block content %}
 {# exactly the screen: the page's own padding (top, and the bottom bar on phones) taken off, the card takes what is
@@ -13,7 +15,7 @@
     <h1 class="flex-1 text-lg">{{ _("Swipe") }}{% if agent_id and agents.get(agent_id) %} <span class="text-base font-normal text-muted">· {{ agents[agent_id].name }}</span>{% endif %}</h1>
     <span class="text-[13px] text-muted tabular-nums" data-swipe-left>{{ hits|length }}</span>
   </div>
-  <p class="m-0 text-[13px] text-muted max-sm:hidden">{{ _("Right: save · left: discard. What you choose teaches the search agent – “Refine with my swipes” in its settings.") }}</p>
+  <p class="m-0 text-[13px] text-muted max-sm:hidden">{{ _("Right: like (interesting, not to buy – only your taste is kept) · up: super like (you would buy it – saved) · left: discard. What you choose teaches the search agent – “Refine with my swipes” in its settings.") }}</p>
 
   <div class="relative min-h-0 flex-1 select-none" data-swipe-stack>
     {% for h in hits|reverse %}
@@ -23,7 +25,8 @@
       <div class="relative min-h-0 flex-1 bg-base-200">
         {% if img %}<img src="{{ img }}" alt="" class="pointer-events-none h-full w-full object-cover" loading="{{ 'eager' if loop.revindex <= 2 else 'lazy' }}" draggable="false">{% endif %}
         {{ ui.site_badge(h.platform, 16) }}
-        <span class="pointer-events-none absolute top-4 left-4 rounded-lg border-2 border-success px-2 py-0.5 text-lg font-bold text-success opacity-0" data-swipe-yes>{{ _("Save") }}</span>
+        <span class="pointer-events-none absolute top-4 left-4 rounded-lg border-2 border-success px-2 py-0.5 text-lg font-bold text-success opacity-0" data-swipe-yes>{{ _("Like") }}</span>
+        <span class="pointer-events-none absolute inset-x-0 bottom-4 mx-auto w-fit rounded-lg border-2 border-warning px-2 py-0.5 text-lg font-bold text-warning opacity-0" data-swipe-super>{{ _("Super like") }}</span>
         <span class="pointer-events-none absolute top-4 right-4 rounded-lg border-2 border-error px-2 py-0.5 text-lg font-bold text-error opacity-0" data-swipe-no>{{ _("Discard") }}</span>
       </div>
       <div class="flex shrink-0 flex-col gap-1 px-4 py-3">
@@ -42,8 +45,9 @@
   </div>
 
   <div class="flex shrink-0 items-center justify-center gap-6" data-swipe-buttons>
-    <button type="button" class="btn btn-circle btn-lg border-error text-error" data-swipe-btn="0" aria-label="{{ _('Discard') }}" title="{{ _('Discard') }} (←)">{{ ui.icon('x', 26, 2.5) }}</button>
-    <button type="button" class="btn btn-circle btn-lg border-success text-success" data-swipe-btn="1" aria-label="{{ _('Save') }}" title="{{ _('Save') }} (→)">{{ ui.icon('heart', 24, 2.5) }}</button>
+    <button type="button" class="btn btn-circle btn-lg border-error text-error" data-swipe-btn="dislike" aria-label="{{ _('Discard') }}" title="{{ _('Discard') }} (←)">{{ ui.icon('x', 26, 2.5) }}</button>
+    <button type="button" class="btn btn-circle btn-lg border-warning text-warning" data-swipe-btn="super" aria-label="{{ _('Super like') }}" title="{{ _('Super like: you would buy it – saved') }} (↑)">{{ ui.icon('star', 24, 2.5) }}</button>
+    <button type="button" class="btn btn-circle btn-lg border-success text-success" data-swipe-btn="like" aria-label="{{ _('Like') }}" title="{{ _('Like: interesting, not to buy') }} (→)">{{ ui.icon('heart', 24, 2.5) }}</button>
   </div>
 </div>
 <script>
@@ -53,17 +57,25 @@
   const left = document.querySelector('[data-swipe-left]');
   const top = () => { const c = stack.querySelectorAll('[data-swipe-card]'); return c[c.length - 1] || null; };
   const count = () => { left.textContent = stack.querySelectorAll('[data-swipe-card]').length; };
-  const decide = (card, liked) => {
+  // vote: like (right), super (up), dislike (left)
+  const decide = (card, vote) => {
     if (!card || card.dataset.done) return;
     card.dataset.done = '1';
     card.style.transition = 'transform .25s ease-out, opacity .25s';
-    card.style.transform = `translateX(${liked ? 140 : -140}%) rotate(${liked ? 18 : -18}deg)`;
+    card.style.transform = vote === 'super' ? 'translateY(-140%)'
+      : `translateX(${vote === 'like' ? 140 : -140}%) rotate(${vote === 'like' ? 18 : -18}deg)`;
     card.style.opacity = '0';
-    const body = new URLSearchParams({liked: liked ? '1' : '0'});
+    const body = new URLSearchParams({vote});
     fetch(`/hits/${card.dataset.id}/vote`, {method: 'POST', body, credentials: 'same-origin'}).catch(() => {});
     setTimeout(() => { card.remove(); count(); }, 260);
   };
-  // the top card follows the pointer; past a quarter of its width it is decided
+  const stamps = (c, dx, dy) => {
+    const up = -dy > Math.abs(dx);
+    c.querySelector('[data-swipe-yes]').style.opacity = up ? 0 : Math.max(0, Math.min(1, dx / 90));
+    c.querySelector('[data-swipe-no]').style.opacity = up ? 0 : Math.max(0, Math.min(1, -dx / 90));
+    c.querySelector('[data-swipe-super]').style.opacity = up ? Math.max(0, Math.min(1, -dy / 90)) : 0;
+  };
+  // the top card follows the pointer; past a quarter of its width (sideways) or height (up) it is decided
   let start = null, card = null;
   stack.addEventListener('pointerdown', e => {
     card = top();
@@ -74,26 +86,27 @@
   });
   stack.addEventListener('pointermove', e => {
     if (!start || !card) return;
-    const dx = e.clientX - start.x;
-    card.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`;
-    card.querySelector('[data-swipe-yes]').style.opacity = Math.max(0, Math.min(1, dx / 90));
-    card.querySelector('[data-swipe-no]').style.opacity = Math.max(0, Math.min(1, -dx / 90));
+    const dx = e.clientX - start.x, dy = Math.min(0, e.clientY - start.y);
+    card.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx / 18}deg)`;
+    stamps(card, dx, dy);
   });
   const end = e => {
     if (!start || !card) return;
-    const dx = e.clientX - start.x, c = card;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y, c = card;
     start = card = null;
-    if (Math.abs(dx) > c.offsetWidth / 4) { decide(c, dx > 0); return; }
+    if (-dy > Math.abs(dx) && -dy > c.offsetHeight / 4) { decide(c, 'super'); return; }
+    if (Math.abs(dx) > c.offsetWidth / 4) { decide(c, dx > 0 ? 'like' : 'dislike'); return; }
     c.style.transition = 'transform .2s'; c.style.transform = '';
-    c.querySelector('[data-swipe-yes]').style.opacity = 0; c.querySelector('[data-swipe-no]').style.opacity = 0;
+    stamps(c, 0, 0);
   };
   stack.addEventListener('pointerup', end);
   stack.addEventListener('pointercancel', end);
-  document.querySelectorAll('[data-swipe-btn]').forEach(b => b.addEventListener('click', () => decide(top(), b.dataset.swipeBtn === '1')));
+  document.querySelectorAll('[data-swipe-btn]').forEach(b => b.addEventListener('click', () => decide(top(), b.dataset.swipeBtn)));
   document.addEventListener('keydown', e => {
     if (e.target.closest('input, textarea, select')) return;
-    if (e.key === 'ArrowRight') decide(top(), true);
-    if (e.key === 'ArrowLeft') decide(top(), false);
+    if (e.key === 'ArrowRight') decide(top(), 'like');
+    if (e.key === 'ArrowLeft') decide(top(), 'dislike');
+    if (e.key === 'ArrowUp') { e.preventDefault(); decide(top(), 'super'); }
   });
 })();
 </script>

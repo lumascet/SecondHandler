@@ -189,5 +189,12 @@
  "{n} platforms": "{n} Plattformen",
  "Loading more hits …": "Weitere Treffer werden geladen …",
  "{n} states": "{n} Zustände",
- "own ads online": "eigene Anzeigen online"
+ "own ads online": "eigene Anzeigen online",
+ "Like": "Gefällt",
+ "Super like": "Super-Like",
+ "Super like: you would buy it – saved": "Super-Like: würdest du kaufen – wird gemerkt",
+ "Like: interesting, not to buy": "Gefällt: interessant, aber nicht zum Kaufen",
+ "Right: like (interesting, not to buy – only your taste is kept) · up: super like (you would buy it – saved) · left: discard. What you choose teaches the search agent – “Refine with my swipes” in its settings.": "Rechts: gefällt (interessant, nicht zum Kaufen – nur dein Geschmack wird gemerkt) · hoch: Super-Like (würdest du kaufen – wird gemerkt) · links: verwerfen. Deine Wahl lernt der Suchagent – „Mit meinen Swipes verfeinern“ in seinen Einstellungen.",
+ "From {liked} liked ({super} you would buy) and {disliked} discarded hits:": "Aus {liked} gemochten ({super} davon würdest du kaufen) und {disliked} verworfenen Treffern:",
+ "Your verdicts: {liked} liked ({super} would buy), {disliked} discarded": "Deine Urteile: {liked} gefallen ({super} würdest du kaufen), {disliked} verworfen"
 }
