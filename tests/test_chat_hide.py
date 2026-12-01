@@ -139,7 +139,7 @@ def test_chat_list_filters_unread_awaiting_reply_and_drafts():
         def shown(url):
             page = c.get(url).text.split('id="chat-list-items"')[1]
             return {n for n in names if n in page}
-        assert shown("/chats") == set(names)                          # a finished-today chat still shows in the list
+        assert shown("/chats") == set(names) - {"Fertig-mit-Entwurf"}     # finished: not open, also on its first day
         assert shown("/chats?show=unread") == {"Ungelesen-Person"}
         assert shown("/chats?show=reply") == {"Wartet-Person", "Entwurf-Person"}   # my move: they wrote, or a draft waits
         assert shown("/chats?show=draft") == {"Entwurf-Person"}                     # the finished deal's draft is not here
