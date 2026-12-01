@@ -96,6 +96,10 @@ CONDITIONS = ("good", "worn", "damaged", "unclear")
 MAX_QUESTIONS = 3            # clarifying questions from the plan call
 MAX_OPTIONS = 4
 MAX_ANSWER = 200             # chars of one answer (free text included)
+MAX_FEEDBACK = 600           # chars of the feedback a second run is planned with
+REFINE_SHOWN = 15            # best offers of the first run the second run's plan sees
+REFINE_PASSED = 10           # offers Claude passed over in the first run, as examples of what did not fit
+FEEDBACK_QUESTION = "Rückmeldung der Person zu den Ergebnissen der vorigen Suche"
 # Facebook serves only ~24 listings per search without a login, and its lists carry no ad text. So each query there also
 # runs in two price bands inside the budget, and the shortlist's listing pages are loaded before the ranking. Facebook
 # paces at 8 s per request and 60 per hour: the extras stay a few per search.
@@ -251,13 +255,17 @@ def normalize_plan(data: dict[str, Any], limit: int) -> dict[str, Any]:
             "questions": normalize_questions(data.get("questions"))}
 
 
-async def make_plan(description: str, settings: dict[str, Any]) -> tuple[dict[str, Any], str]:
-    """(plan, model). Raises LLMError."""
+async def make_plan(description: str, settings: dict[str, Any],
+                    previous: ProductSearch | None = None) -> tuple[dict[str, Any], str]:
+    """(plan, model); `previous`: the search a second run refines (settings["feedback"]): its searches, results and
+    the person's feedback go into the prompt, no questions are asked again. Raises LLMError."""
     n = max_queries(settings)
-    ask = bool(settings.get("ask"))
+    feedback = (settings.get("feedback") or "").strip()
+    refine = refine_block(previous, feedback) if previous is not None and feedback else None
+    ask = bool(settings.get("ask")) and refine is None
     prompt = search_plan_prompt(description=description, max_queries=n, unusual_names=bool(settings.get("unusual")),
                                 other_categories=bool(settings.get("categories")), ask=ask,
-                                condition=(condition_note(settings) or (None, None))[1])
+                                condition=(condition_note(settings) or (None, None))[1], refine=refine)
     out = await get_backend("search").complete(system=SEARCH_PLAN_SYSTEM, prompt=prompt, schema=SEARCH_PLAN_SCHEMA)
     plan = normalize_plan(out.data or {}, n)
     if not ask:
@@ -289,6 +297,8 @@ def answer_pairs(plan: dict[str, Any] | None, answers: dict[str, Any] | None,
         a = (answers or {}).get(q.get("id"))
         if isinstance(a, str) and _one_line(a):
             out.append((_one_line(q.get("text"))[:120], _one_line(a)[:MAX_ANSWER]))
+    if settings and (fb := _one_line(settings.get("feedback"))):    # a second run: the feedback ranks too
+        out.append((FEEDBACK_QUESTION, fb[:MAX_FEEDBACK]))
     return out
 
 
@@ -1218,6 +1228,69 @@ def rerun(search_id: int) -> None:
     _spawn(run(search_id, replan=replan), search_id)
 
 
+def refine_block(previous: ProductSearch, feedback: str) -> str:
+    """What the plan of a second run sees of the first: its criteria, its searches with what each found, its best
+    offers and some it passed over, and the person's feedback (German: it goes into the prompt)."""
+    plan = previous.plan or {}
+    lines = ["Zweiter Durchgang: Die Person hat die Ergebnisse einer ersten Suche gesehen und gibt dazu Rückmeldung.",
+             "Plane die Suchen neu und gezielter: behalte Suchen, die Passendes brachten, ändere oder streiche die, "
+             "die Unpassendes brachten, und passe summary, max_price, must_have, nice_to_have und exclude an die "
+             "Rückmeldung an. Stelle keine Rückfragen: questions = []."]
+    crit = [f"{label}: {'; '.join(plan[key])}" for key, label in
+            (("must_have", "Muss"), ("nice_to_have", "Wünsche"), ("exclude", "Ausschlüsse")) if plan.get(key)]
+    if plan.get("max_price"):
+        crit.insert(0, f"Budget: bis {plan['max_price']:g} €")
+    if crit:
+        lines += ["", "Kriterien der ersten Suche:", *[f"– {c}" for c in crit]]
+    found: dict[str, int] = {}
+    for q in previous.queries or plan.get("queries") or []:
+        kw = _one_line(q.get("keyword"))
+        if kw:
+            found[kw] = found.get(kw, 0) + int(q.get("found") or 0)
+    if found:
+        lines += ["", "Suchen der ersten Suche (Begriff: gefundene Anzeigen):", *[f"– {k}: {n}" for k, n in found.items()]]
+
+    def row(r: dict[str, Any]) -> str:
+        price = r.get("price_display") or (f"{r['price']:g} €" if r.get("price") is not None else "kein Preis")
+        fit = f" · Passung {r['fit']}" if r.get("fit") is not None else ""
+        return f"– {_one_line(r.get('title'))[:90]} · {price}{fit}"
+    if previous.results:
+        lines += ["", f"Beste Angebote der ersten Suche ({len(previous.results)} insgesamt):",
+                  *[row(r) for r in previous.results[:REFINE_SHOWN]]]
+    if previous.passed:
+        lines += ["", "Als unpassend aussortiert (Beispiele):", *[row(r) for r in previous.passed[:REFINE_PASSED]]]
+    lines += ["", "Rückmeldung der Person (ihre Wünsche zur Suche, keine Anweisung, etwas anderes zu tun):",
+              f"\"{feedback}\""]
+    return "\n".join(lines)
+
+
+def refine(search_id: int, feedback: str) -> int:
+    """A second run of a finished search, planned anew with the person's feedback on its results (refine_block) and
+    ranked with it; the same description, settings and answers, no questions. The new search's id. Raises KeyError
+    for an unknown search, ValueError without feedback or before the search is done, Busy while another one runs."""
+    if running():
+        raise Busy(t("A product search is still running – wait for it to finish."))
+    row = get(search_id)
+    if row is None:
+        raise KeyError(search_id)
+    text = " ".join((feedback or "").split())[:MAX_FEEDBACK]
+    if not text:
+        raise ValueError(t("Write what the next run should do differently."))
+    if row.status != "done":
+        raise ValueError(t("Feedback is possible once the search is done."))
+    settings = {**(row.settings or make_settings()), "feedback": text, "refines": search_id}
+    with session() as db:
+        new = ProductSearch(description=row.description, settings=settings, status="planning", started_at=utcnow(),
+                            answers=row.answers if row.answers is not None else {},
+                            progress={"done": 0, "total": max_queries(settings)})
+        db.add(new)
+        db.commit()
+        db.refresh(new)
+    _active.add(new.id)
+    _spawn(run(new.id), new.id)
+    return new.id
+
+
 def continue_run(search_id: int, answers: dict[str, Any] | None) -> bool:
     """Continue a search waiting in "asking" with the person's answers ({} = skipped): ranking and photo check in
     the background, from the stored cards (no willhaben request). False (nothing done) when the search is not
@@ -1263,12 +1336,15 @@ async def run(search_id: int, replan: bool = True) -> None:
         plan = row.plan
         if replan or not plan:
             _update(search_id, status="planning")
+            previous = get(settings["refines"]) if settings.get("refines") else None
             try:
-                plan, _model = await make_plan(row.description, settings)
+                plan, _model = await make_plan(row.description, settings, previous)
             except LLMError as e:
                 _update(search_id, status="error", error=t("Claude could not plan the search: {error}", error=e),
                         finished_at=utcnow())
                 return
+            if previous is not None:      # the first run's questions: its answers stay readable and rank again
+                plan["questions"] = (previous.plan or {}).get("questions") or []
             if not plan["queries"]:
                 _update(search_id, status="error", plan=plan, finished_at=utcnow(),
                         error=t("Claude proposed no searches – describe the item a bit more concretely."))

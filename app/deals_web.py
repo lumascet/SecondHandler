@@ -287,11 +287,13 @@ def _search_ctx(search: int | None = None, msg: str | None = None, oob: bool = F
     shown = product_search.get(search) if search else run
     notice = {"busy": t("A product search is still running – wait for it to finish."),
               "empty": t("Describe what you are looking for."),
-              "noplan": t("This search has no planned willhaben searches yet.")}.get(msg or "")
+              "noplan": t("This search has no planned willhaben searches yet."),
+              "nofeedback": t("Write what the next run should do differently."),
+              "notdone": t("Feedback is possible once the search is done.")}.get(msg or "")
     return {"ps": shown, "ps_running": run, "ps_recent": product_search.recent(), "ps_msg": notice, "ps_oob": oob,
             "ps_depths": product_search.DEPTHS, "ps_claude_calls": product_search.CLAUDE_CALLS,
             "ps_per_site": product_search.PER_SITE, "ps_batch": product_search.MAX_CANDIDATES,
-            "ps_max_ranked": product_search.MAX_RANKED,
+            "ps_max_ranked": product_search.MAX_RANKED, "ps_max_feedback": product_search.MAX_FEEDBACK,
             "ps_is_running": product_search.is_running, "ps_backfilling": product_search.backfilling, "ps_waiting_for": product_search.waiting_for,
             "ps_answer_pairs": product_search.answer_pairs,
             "ps_planned": product_search.planned, "ps_by_term": product_search.by_term, **_agent_ctx(shown)}
@@ -360,6 +362,22 @@ async def product_search_rerun(search_id: int):
     except product_search.Busy:
         return RedirectResponse(f"/deals?search={search_id}&msg=busy", status_code=303)
     return RedirectResponse(f"/deals?search={search_id}#ps-result", status_code=303)
+
+
+@router.post("/deals/search/{search_id}/refine")
+async def product_search_refine(search_id: int, feedback: str = Form("")):
+    """A second run with the person's feedback on this one's results: a new search, planned anew (no questions)."""
+    try:
+        sid = product_search.refine(search_id, feedback)
+    except KeyError as e:
+        raise HTTPException(404) from e
+    except ValueError:              # no feedback, or the search is not done
+        code = "nofeedback" if not feedback.strip() else "notdone"
+        return RedirectResponse(f"/deals?search={search_id}&msg={code}#ps-refine", status_code=303)
+    except product_search.Busy:
+        run = product_search.running()
+        return RedirectResponse(f"/deals?search={run.id if run else search_id}&msg=busy", status_code=303)
+    return RedirectResponse(f"/deals?search={sid}#ps-result", status_code=303)
 
 
 @router.post("/deals/search/{search_id}/more")

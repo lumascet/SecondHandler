@@ -141,5 +141,12 @@
  "Interrupted by a restart – the offers ranked until then are shown.": "Durch einen Neustart unterbrochen – die bis dahin bewerteten Angebote werden angezeigt.",
  "All offers with a Geizhals new price are above your Geizhals limit – they are folded below, so there is nothing to sort by discount here.": "Alle Angebote mit Geizhals-Neupreis liegen über deiner Geizhals-Grenze – sie sind unten eingeklappt, hier gibt es also nichts nach Rabatt zu sortieren.",
  "Every offer with a Geizhals new price is above your Geizhals limit: sorted by discount, they are shown here too (otherwise folded below).": "Alle Angebote mit Geizhals-Neupreis liegen über deiner Geizhals-Grenze: nach Rabatt sortiert stehen sie auch hier (sonst unten eingeklappt).",
- "Above your Geizhals limit": "Über deiner Geizhals-Grenze"
+ "Above your Geizhals limit": "Über deiner Geizhals-Grenze",
+ "Write what the next run should do differently.": "Schreib, was der nächste Durchgang anders machen soll.",
+ "Feedback is possible once the search is done.": "Rückmeldung ist möglich, sobald die Suche fertig ist.",
+ "Second run with your feedback": "Zweiter Durchgang mit deiner Rückmeldung",
+ "first run": "erster Durchgang",
+ "Search again with feedback": "Mit Rückmeldung erneut suchen",
+ "e.g. only the Pro model, at least 512 GB, no dealers, also search the older name": "z. B. nur das Pro-Modell, mindestens 512 GB, keine Händler, auch nach dem älteren Namen suchen",
+ "Claude sees these results and your feedback, plans new searches and ranks with it. A new search; this one stays.": "Claude sieht diese Ergebnisse und deine Rückmeldung, plant neue Suchen und bewertet danach. Eine neue Suche; diese bleibt erhalten."
 }
