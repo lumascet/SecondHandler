@@ -69,8 +69,11 @@ async def test_claude_proposes_a_sharper_instruction(monkeypatch):
     class Fake:
         async def complete(self, *, system, prompt, schema, images=None):
             seen.append(prompt)
-            return LLMResult(data={"brief": "Mini-PC mit i5 und 16 GB, kein Celeron", "changes": ["Celeron raus"]},
-                             model="f")
+            revised = "Rückmeldung des Besitzers" in prompt
+            return LLMResult(data={"understanding": "Du suchst einen Mini-PC mit i5 und 16 GB"
+                                                    + (", nur mit 32 GB." if revised else "."),
+                                   "brief": "Mini-PC mit i5 und " + ("32 GB" if revised else "16 GB") + ", kein Celeron",
+                                   "changes": ["Celeron raus"]}, model="f")
     monkeypatch.setattr(taste, "get_backend", lambda *a: Fake())
     p = await taste.suggest(aid)
     assert p["brief"].startswith("Mini-PC mit i5") and p["liked"] == 3 and p["super"] == 1 and p["disliked"] == 3
@@ -80,9 +83,32 @@ async def test_claude_proposes_a_sharper_instruction(monkeypatch):
     from app.main import app
     with TestClient(app) as c:
         frag = c.post(f"/agents/{aid}/refine").text
-        assert "data-refine-proposal" in frag and "kein Celeron" in frag and "Use this" in frag
+        assert "data-refine-proposal" in frag and "kein Celeron" in frag and "Apply to agent" in frag
+        assert "This is how Claude understands you" in frag and "Du suchst einen Mini-PC mit i5 und 16 GB." in frag
+        assert 'name="refine_feedback"' in frag and "Revise with my feedback" in frag
         page = c.get("/agents").text
         assert f'hx-post="/agents/{aid}/refine"' in page and "3 liked (1 would buy), 3 discarded" in page
+
+        # the owner corrects it: the feedback goes back with the previous proposal, and wins
+        frag = c.post(f"/agents/{aid}/refine", data={"refine_feedback": "  nur mit\n 32 GB ",
+                                                     "refine_understanding": "Du suchst einen Mini-PC mit i5 und 16 GB.",
+                                                     "refine_brief": "Mini-PC mit i5 und 16 GB, kein Celeron"}).text
+        assert "nur mit 32 GB." in frag and "Mini-PC mit i5 und 32 GB, kein Celeron" in frag
+        assert 'Rückmeldung des Besitzers dazu (hat Vorrang): "nur mit 32 GB"' in seen[-1]
+        assert "Verständnis: Du suchst einen Mini-PC mit i5 und 16 GB." in seen[-1]
+
+        # applied: the agent's instruction, the screening on
+        with session() as db:
+            a = db.get(SearchAgent, aid)
+            a.screen = False
+            db.add(a)
+            db.commit()
+        frag = c.post(f"/agents/{aid}/refine/apply", data={"refine_brief": "Mini-PC mit i5 und 32 GB, kein Celeron"}).text
+        assert "data-refine-applied" in frag
+        with session() as db:
+            a = db.get(SearchAgent, aid)
+            assert a.screen and a.screen_brief == "Mini-PC mit i5 und 32 GB, kein Celeron"
+        assert "data-refine-error" in c.post(f"/agents/{aid}/refine/apply", data={"refine_brief": " "}).text
 
 
 async def test_too_few_verdicts_say_so():

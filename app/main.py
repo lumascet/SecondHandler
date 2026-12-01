@@ -2410,12 +2410,15 @@ async def myads_to_willhaben(request: Request, ad_id: str):
 
 
 @app.post("/agents/{agent_id}/refine", response_class=HTMLResponse)
-async def agent_refine(request: Request, agent_id: int):
-    """"Refine with my swipes": Claude's proposal for the agent's instruction, to take into the form or leave."""
+async def agent_refine(request: Request, agent_id: int, refine_feedback: str = Form(""),
+                       refine_understanding: str = Form(""), refine_brief: str = Form("")):
+    """"Refine with my swipes": what Claude understands the owner wants and the instruction it proposes; with
+    `refine_feedback` the owner's correction of the previous proposal (sent back with it) revises them."""
     from app.services import taste
     error = proposal = None
     try:
-        proposal = await taste.suggest(agent_id)
+        proposal = await taste.suggest(agent_id, refine_feedback or None,
+                                       {"understanding": refine_understanding, "brief": refine_brief})
     except ValueError as e:
         error = str(e)
     except Exception as e:  # noqa: BLE001 - Claude down, over the limit: said in the panel
@@ -2423,6 +2426,19 @@ async def agent_refine(request: Request, agent_id: int):
         error = t("Claude did not answer: {error}", error=e)
     return templates.TemplateResponse(request, "_agent_refine.html",
                                       {"agent_id": agent_id, "p": proposal, "error": error})
+
+
+@app.post("/agents/{agent_id}/refine/apply", response_class=HTMLResponse)
+async def agent_refine_apply(request: Request, agent_id: int, refine_brief: str = Form("")):
+    """The agreed proposal into the agent: its instruction, the screening on (services/taste.apply)."""
+    from app.services import taste
+    try:
+        a = taste.apply(agent_id, refine_brief)
+    except ValueError as e:
+        return templates.TemplateResponse(request, "_agent_refine.html", {"agent_id": agent_id, "p": None,
+                                                                          "error": str(e)})
+    return templates.TemplateResponse(request, "_agent_refine.html", {"agent_id": agent_id, "p": None, "error": None,
+                                                                      "applied": a.screen_brief})
 
 
 @app.post("/myads/{ad_id}/paylivery")

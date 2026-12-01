@@ -196,5 +196,12 @@
  "Like: interesting, not to buy": "Gefällt: interessant, aber nicht zum Kaufen",
  "Right: like (interesting, not to buy – only your taste is kept) · up: super like (you would buy it – saved) · left: discard. What you choose teaches the search agent – “Refine with my swipes” in its settings.": "Rechts: gefällt (interessant, nicht zum Kaufen – nur dein Geschmack wird gemerkt) · hoch: Super-Like (würdest du kaufen – wird gemerkt) · links: verwerfen. Deine Wahl lernt der Suchagent – „Mit meinen Swipes verfeinern“ in seinen Einstellungen.",
  "From {liked} liked ({super} you would buy) and {disliked} discarded hits:": "Aus {liked} gemochten ({super} davon würdest du kaufen) und {disliked} verworfenen Treffern:",
- "Your verdicts: {liked} liked ({super} would buy), {disliked} discarded": "Deine Urteile: {liked} gefallen ({super} würdest du kaufen), {disliked} verworfen"
+ "Your verdicts: {liked} liked ({super} would buy), {disliked} discarded": "Deine Urteile: {liked} gefallen ({super} würdest du kaufen), {disliked} verworfen",
+ "Applied: the agent screens new hits with this instruction.": "Übernommen: der Agent prüft neue Treffer mit dieser Anweisung.",
+ "This is how Claude understands you": "So versteht dich Claude",
+ "The instruction for the agent": "Die Anweisung für den Agenten",
+ "Is that right? Correct it or say more precisely what you are looking for:": "Stimmt das? Korrigiere es oder sag genauer, was du suchst:",
+ "e.g. yes, but only with 32 GB; dealers are fine; never above 400 €": "z. B. ja, aber nur mit 32 GB; Händler sind okay; nie über 400 €",
+ "Apply to agent": "Für den Agenten übernehmen",
+ "Revise with my feedback": "Mit meiner Rückmeldung überarbeiten"
 }
