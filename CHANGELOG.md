@@ -3,6 +3,66 @@
 What changed in each release of SecondHandler, newest first. The pictures are in `docs/releases/v<version>/`;
 every GitHub release takes its text from its section here.
 
+## [SecondHandler 0.5.7](https://github.com/lumascet/SecondHandler/releases/tag/v0.5.7)
+
+A release about telling the app more precisely what you want: the product search takes your feedback for a second run,
+swiping knows "interesting" from "I would buy this", an agent shows what Claude understood and lets you correct it, and
+searches can be limited to the countries you choose and to what the shipping costs.
+
+<p align="center"><img src="docs/releases/v0.5.7/product-search.png" alt="A finished product search with the box for feedback above Claude's understanding and the offers" width="860"></p>
+
+### Product search
+
+- **Search again with feedback.** A finished search has a box on top: write what the next run should do differently
+  ("only the Pro model, at least 512 GB, no dealers"). Claude sees the first run's criteria, searches, best and
+  rejected offers and plans new searches; the feedback also counts in the ranking and the photo check. The first run
+  stays, the second links back to it.
+- **Countries.** The search form has a country selector (26 European countries, none ticked = all). Sites of another
+  country are not searched (willhaben and Shpock: Austria; Kleinanzeigen: Germany); on Vinted the sellers of the offers
+  Claude picked are checked, and an offer from elsewhere moves to the rejected ones with "seller in …".
+- Claude's note under the results speaks of all offers, not only of the first batch it ranked ("only three fit" stood
+  above dozens).
+- A search with a Geizhals price range no longer breaks its page when an offer has no new price.
+
+### Swiping and refining a search agent
+
+<p align="center"><img src="docs/releases/v0.5.7/swipe-phone.png" alt="The swipe page on a phone with the discard, super like and like buttons" width="320"></p>
+
+- **Like and super like.** Right (♥) means *interesting, a good deal, but not one to buy*: your taste is kept, the ad
+  is not saved. Up (★, ↑) is a **super like**, *I would buy this*: the ad is saved as before. Left discards.
+- The card takes the screen's height and shows the whole photo; the help text sits below the buttons.
+- **Refine with my swipes** now first says in plain words what Claude understood you want – what you would buy, what
+  only interests you, what you rule out. Correct it or say more precisely what you are looking for, *Revise with my
+  feedback* as often as needed, then *Apply to agent* stores the instruction and switches the screening on. The panel
+  did not show at all before; it does now.
+
+### Search agents
+
+<p align="center"><img src="docs/releases/v0.5.7/agent-drawer.png" alt="An agent's settings with the country selector, the shipping limit and the price incl. shipping" width="860"></p>
+
+- **Countries**, as in the product search: sites of another country are not searched; a Vinted hit whose seller is
+  elsewhere goes to Filtered ("seller in …"). Each seller is asked once and remembered. An agent made from a product
+  search takes its countries along.
+- **Price incl. shipping**: the Geizhals % and the price range compare item + shipping when the ad ships and its
+  shipping is known.
+- **Limit the shipping**: hits whose shipping costs more go to Filtered (0 € = free shipping only). The shipping often
+  shows only on the ad page read for the push; a hit is judged again once it is known.
+
+### Chats and selling
+
+- A new reply suggestion replaces the older ones instead of stacking them (in the app and in Telegram).
+- A finished chat leaves *Open* at once; it is under *Finished* and *All*.
+- PayLivery pushes name the site and the ad ("willhaben · …"), not only the step and the amount.
+- **Kleinanzeigen:** the category list opens again (the site's picker changed), and an item that ships is offered as
+  set under Settings → Kleinanzeigen: own shipping from Austria (pickup on the form, a note with the price for the
+  parcel size in the text; the default), pickup only, or Kleinanzeigen's Hermes/DHL. My ads' List has a choice per ad.
+
+### Upgrading
+
+- New database columns are added by themselves.
+- Ads that ship are now posted on Kleinanzeigen with own shipping from Austria. Set the amounts for small, medium and
+  large parcels under Settings → Kleinanzeigen, or the note says "nach Absprache".
+
 ## [SecondHandler 0.5.6](https://github.com/lumascet/SecondHandler/releases/tag/v0.5.6)
 
 A release about selling on Kleinanzeigen as well and about fixing what an app-wide bug hunt found: an own willhaben ad
