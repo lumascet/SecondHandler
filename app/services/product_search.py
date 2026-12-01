@@ -62,7 +62,7 @@ from app.llm.prompts import (
     search_rank_context,
     search_rank_list,
 )
-from app.services import ad_images, deals, geo, price_zones, scam
+from app.services import ad_images, deals, geo, price_zones, region, scam
 from app import platforms
 from app.platforms import Blocked, Listing, PlatformError, SearchPage, SearchSpec, httpclient, ratelimit, shipping_info
 from app.platforms.text import mentions
@@ -143,12 +143,13 @@ def make_settings(depth: str | None = "normal", unusual: bool = False, categorie
                   sort: str | None = "relevance", photos: bool = True, ask: bool = True,
                   sites: list[str] | None = None, condition: str = "any", per_site: int | None = None,
                   over_budget: float | None = None, gh_level: str | None = None,
-                  gh_pct: int | None = None) -> dict[str, Any]:
+                  gh_pct: int | None = None, countries: list[str] | None = None) -> dict[str, Any]:
     """The search's options; `sites` = platform ids to search on (default: search_platforms()); `condition`: any,
     new or used (the person said it in the form: Claude does not ask, offers stating the other one are left out);
     `per_site`: ads per search and site (PER_SITE, paged); `over_budget`: factor of the budget above which ads are
     left out (OVER_BUDGET_CHOICES; 0 = no limit); `gh_level` / `gh_pct`: the search agents' Geizhals rule (a price zone
-    or cheaper, or at least this many % below the new price; stored only when set, the level wins)."""
+    or cheaper, or at least this many % below the new price; stored only when set, the level wins); `countries`: where
+    the offers may come from (services/region.py; stored only when limited)."""
     from app.services.search_agents import LEVELS
     usable = {p.id for p in platforms.all() if p.can("keyword_search")}
     if gh_level in LEVELS:
@@ -162,7 +163,8 @@ def make_settings(depth: str | None = "normal", unusual: bool = False, categorie
             "sort": sort if sort in SORTS else "relevance", "photos": bool(photos), "ask": bool(ask),
             "platforms": chosen, "condition": condition if condition in CONDITIONS_WANTED else "any",
             "per_site": per_site if per_site in PER_SITE else PER_SITE_DEFAULT,
-            "over_budget": over_budget if over_budget in OVER_BUDGET_CHOICES.values() else OVER_BUDGET, **rule}
+            "over_budget": over_budget if over_budget in OVER_BUDGET_CHOICES.values() else OVER_BUDGET, **rule,
+            **({"countries": limit} if (limit := region.normalize(countries)) else {})}
 
 
 def condition_note(settings: dict[str, Any] | None) -> tuple[str, str] | None:
@@ -356,7 +358,8 @@ def run_sites(settings: dict[str, Any] | None) -> list[platforms.Platform]:
             p = platforms.get(pid)
         except platforms.UnknownPlatform:
             continue
-        if platforms.enabled(p.id) and p.can("keyword_search"):
+        if platforms.enabled(p.id) and p.can("keyword_search") and \
+                region.site_allowed(p, (settings or {}).get("countries")):
             out.append(p)
     return out or [platforms.get("willhaben")]
 
@@ -771,7 +774,7 @@ def card(qi: int, ad: Listing, plan: dict[str, Any], prices: list[float]) -> dic
             "position": pos, "median": st["median"] if st else None, "min": st["min"] if st else None,
             "p25": st["p25"] if st else None, "comparables": st["count"] if st else 0, "stats": st,
             "item_condition": ad.item_condition, "item_condition_label": ad.item_condition_label,
-            "shipping_price": ad.shipping_price, "shipping": ad.shipping,
+            "shipping_price": ad.shipping_price, "shipping": ad.shipping, "seller_id": ad.seller_id,
             "scam_flags": scam.flags(item, scam.median_context(comp), home_country=scam.home_country_of(ad.platform))}
 
 
@@ -1040,6 +1043,31 @@ async def _rank_all(search_id: int, description: str, plan: dict[str, Any], card
     await asyncio.gather(*(one(b) for b in batches))
     return (state["before"] + state["new"], state["passed"], state["unseen"], state["note"], state["warning"],
             state["progress"])
+
+
+async def region_filter(results: list[dict[str, Any]], passed: list[dict[str, Any]],
+                        settings: dict[str, Any] | None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The search's countries on the offers Claude ranked: on sites of several countries (Vinted) each seller's country
+    is asked (region.countries_of, once per seller, the best offers first); an offer from elsewhere moves to the
+    passed-over ones with the reason. Without a limit, or an unknown country: unchanged."""
+    codes = (settings or {}).get("countries")
+    if not codes:
+        return results, passed
+    multi = {p.id for p in platforms.all(enabled_only=False) if getattr(p, "country_per_ad", False)}
+    ask = [(r.get("platform"), str(r["seller_id"])) for r in results
+           if r.get("platform") in multi and r.get("seller_id") and not r.get("seller_country")]
+    found = await region.countries_of(ask) if ask else {}
+    keep, out = [], []
+    for r in results:
+        country = r.get("seller_country") or found.get((r.get("platform"), str(r.get("seller_id") or "")))
+        if country:
+            r = {**r, "seller_country": country}
+        if region.passes(codes, country):
+            keep.append(r)
+        else:
+            out.append({**r, "fit": None, "reason": t("seller in {country}", country=region.name(country)),
+                        "red_flags": []})
+    return keep, passed + out
 
 
 def unranked(cards: list[dict[str, Any]], top_n: int = TOP_N) -> list[dict[str, Any]]:
@@ -1415,6 +1443,7 @@ async def _rank_and_finish(search_id: int, description: str, plan: dict[str, Any
         row = get(search_id)
         results, passed, unseen, note, msg, _progress = await _rank_all(
             search_id, description, plan, cards, pairs, [], [], dict((row.progress if row else None) or {}))
+        results, passed = await region_filter(results, passed, settings)
         if msg:
             warning = f"{warning} {msg}" if warning else msg
         if not results and unseen and len(unseen) == len(cards):     # Claude ranked nothing: the cheapest instead
@@ -1490,6 +1519,7 @@ async def _more(search_id: int) -> None:
         pairs = answer_pairs(plan, row.answers, settings)
         results, passed, unseen, _note, warning, progress = await _rank_all(
             search_id, row.description, plan, batch, pairs, list(row.results or []), list(row.passed or []), progress)
+        results, passed = await region_filter(results, passed, settings)
         if unseen and len(unseen) == len(batch):        # Claude ranked none of them: the cheapest instead
             results = results + unranked(batch)
             warning = t("Claude could not rank the offers; showing the cheapest ones instead.")

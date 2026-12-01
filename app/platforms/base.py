@@ -65,7 +65,10 @@ class Platform(ABC):
     name: str = ""                       # shown in the UI ("willhaben", "Kleinanzeigen")
     host: str = ""                       # the site's main host, for texts ("kleinanzeigen.de")
     api_host: str = ""                   # the host its requests go to (a VPN exit is probed against it); "" = host
-    home_country: str = "AT"             # ISO code: IBAN rule, prompt wording
+    home_country: str = "AT"             # ISO code: IBAN rule, prompt wording, the country of its ads
+    # its ads come from several countries (Vinted): a country limit asks each seller's country (services/region.py);
+    # else every ad is in home_country
+    country_per_ad: bool = False
     currency: str = "€"
     hosts: tuple[str, ...] = ()          # host suffixes a pasted link may have
     image_hosts: tuple[str, ...] = ()    # CDN host suffixes of ad photos (counted as this platform's accesses)

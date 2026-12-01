@@ -24,7 +24,7 @@ from sqlmodel import col, select
 from app.config import get_settings
 from app.db import Hit, ProductSearch, SearchAgent, get_setting, session, set_setting, utcnow
 from app.i18n import t
-from app.services import auto_buy, product_search, scam, screening
+from app.services import auto_buy, product_search, region, scam, screening
 from app import platforms
 from app.platforms import Blocked, Listing, PlatformError, SearchSpec, ad_ref
 from app.platforms import vpn
@@ -434,7 +434,8 @@ def create_agent_from_search(search_id: int, name: str | None = None, interval_s
                         interval_s=interval, queries=queries, plan=agent_plan(row.plan), search_id=row.id)
     if screen:
         agent.screen, agent.screen_brief, agent.screen_min = True, screen_brief(row) or None, "match"
-    st = row.settings or {}              # the search's Geizhals rule goes along
+    st = row.settings or {}              # the search's Geizhals rule and countries go along
+    agent.countries = region.normalize(st.get("countries"))
     agent.geizhals_level = st.get("gh_level") if st.get("gh_level") in LEVELS else None
     agent.geizhals_pct = None if agent.geizhals_level else st.get("gh_pct")
     with session() as db:
@@ -533,6 +534,8 @@ def _apply(hit: Hit, ad: Listing) -> None:
     if ad.item_condition:           # a list without one keeps what the ad page told (Shpock states it only there)
         hit.item_condition, hit.item_condition_label = ad.item_condition, ad.item_condition_label
     apply_shipping(hit, ad)         # the same: a list without shipping keeps what the ad page told
+    if ad.seller_id and ad.seller_id != hit.seller_id:     # the seller's country is asked once per seller
+        hit.seller_id, hit.seller_country = ad.seller_id, None
     if ad.lat is not None and ad.lon is not None:
         hit.lat, hit.lon = ad.lat, ad.lon
     _list_status(hit, ad)
@@ -661,6 +664,8 @@ async def _run_agent(agent_id: int) -> RunResult:
         return res
 
     usable, skipped = [], []                 # searches on unknown or switched-off sites are skipped (and said so)
+    outside = []                             # sites outside the chosen countries: left out on purpose, said only if
+                                             # nothing else is left
     for spec, q in specs:
         try:
             site = platforms.get(spec.platform)
@@ -670,10 +675,14 @@ async def _run_agent(agent_id: int) -> RunResult:
         if not platforms.enabled(site.id):
             skipped.append(t("{name} is switched off in Settings → Platforms", name=site.name))
             continue
+        if not region.site_allowed(site, agent.countries):      # a site of a country not chosen: not searched
+            outside.append(t("{name} is not in the chosen countries ({countries})", name=site.name,
+                             countries=region.label(agent.countries)))
+            continue
         usable.append((spec, q))
     skipped = list(dict.fromkeys(skipped))
     if not usable:
-        return _fail("; ".join(skipped))
+        return _fail("; ".join(skipped + list(dict.fromkeys(outside))))
     # quiet searches last: an ad an older search finds too counts as that one's (first occurrence wins) and pushes
     usable.sort(key=lambda x: _quiet(x[1]))
     widen = get_setting(_wh_rows_key(agent_id)) != "1"
@@ -797,6 +806,8 @@ async def _run_agent(agent_id: int) -> RunResult:
         set_setting(_wh_rows_key(agent_id), "1")                # its searches ran with the larger page
     to_notify = (res.new if notify_new else []) + (res.price_drops if notify_drops else [])
     to_notify = to_notify + [h for h in res.quiet if h not in to_notify]    # judged like them, never pushed
+    if agent.countries and to_notify:       # sites of several countries: the sellers' countries, once per seller
+        await fill_countries(to_notify)
     if pickup_limit(agent) and to_notify:
         await _locate(to_notify)
         from app.services import geo
@@ -963,7 +974,7 @@ def geizhals_passes(agent: SearchAgent, hit: Hit) -> bool:
 def passes(agent: SearchAgent, hit: Hit) -> bool:
     """Should this hit push: the screening lets it through, it keeps the Geizhals rule and the distance limit."""
     return (screening.passes(agent, hit) and geizhals_passes(agent, hit) and distance_passes(agent, hit)
-            and shipping_passes(agent, hit) and not negotiable_only(hit))     # also not later (a price drop, the shipping found): never among the hits
+            and shipping_passes(agent, hit) and country_passes(agent, hit) and not negotiable_only(hit))     # also not later (a price drop, the shipping found): never among the hits
 
 
 def ships(hit: Hit) -> bool:
@@ -975,6 +986,31 @@ def pickup_limit(agent: SearchAgent) -> int | None:
     from app.services import geo
 
     return agent.max_km or geo.pickup_radius()
+
+
+def country_passes(agent: SearchAgent, hit: Hit) -> bool:
+    """The agent's countries: a hit whose seller is known to be elsewhere is held back; an unknown country passes."""
+    return region.passes(getattr(agent, "countries", None), getattr(hit, "seller_country", None))
+
+
+async def fill_countries(hits: list[Hit]) -> None:
+    """The seller's country of hits on sites of several countries (Vinted) that do not know it yet, stored on every
+    hit of that seller (services/region.py asks each seller once)."""
+    ask = [h for h in hits if h.seller_id and not h.seller_country and getattr(_site(h.platform), "country_per_ad", False)]
+    if not ask:
+        return
+    found = await region.countries_of([(h.platform, h.seller_id) for h in ask])
+    known = {k: v for k, v in found.items() if v}
+    if not known:
+        return
+    with session() as db:
+        for h in ask:
+            if country := known.get((h.platform, h.seller_id)):
+                h.seller_country = country
+                if (row := db.get(Hit, h.id)) is not None:
+                    row.seller_country = country
+                    db.add(row)
+        db.commit()
 
 
 def shipping_passes(agent: SearchAgent, hit: Hit) -> bool:
@@ -1127,7 +1163,7 @@ def _holds(agent: SearchAgent) -> bool:
     """New hits of this agent are pending until judged: it pushes, and screens, has a Geizhals rule or a distance
     limit."""
     return bool(agent.notify and (agent.screen or geizhals_rule(agent) or pickup_limit(agent)
-                                  or agent.max_shipping is not None))
+                                  or agent.max_shipping is not None or agent.countries))
 
 
 def _judges(agent: SearchAgent) -> bool:
@@ -1557,6 +1593,8 @@ def held_back_reasons(agent: SearchAgent | None, h: Hit) -> list[str]:
         out.append(t("pickup only, farther than {n} km", n=pickup_limit(agent)))
     if not shipping_passes(agent, h):
         out.append(t("shipping over {price}", price=f"{agent.max_shipping:g} €"))
+    if not country_passes(agent, h):
+        out.append(t("seller in {country}", country=region.name(h.seller_country)))
     return out
 
 

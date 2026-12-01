@@ -53,6 +53,7 @@ class Listing:
     shipping: str | None = None
     buyer_fee: float | None = None      # the buyer fee the site states for this ad (Vinted: buyer protection), app/platforms/fees.py
     paylivery: bool | None = None       # willhaben: PayLivery on (the list's p2penabled); None = not stated
+    seller_id: str | None = None        # the seller's id on sites whose ads come from several countries (Vinted)
 
     @property
     def ref(self) -> str:
@@ -82,6 +83,7 @@ class Listing:
             "shipping": self.shipping,
             "buyer_fee": self.buyer_fee,
             "paylivery": self.paylivery,
+            "seller_id": self.seller_id,
         }
 
 

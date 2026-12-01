@@ -4,7 +4,7 @@
    understanding ("Revise": the feedback goes back with this proposal) as often as needed, then "Apply to agent"
    stores the instruction and switches the screening on (POST /agents/<id>/refine/apply); the drawer's own fields
    take it too, so a later Save keeps it. The fields are inside the drawer's form: the buttons send only them
-   (hx-include), and the drawer's Save ignores them. #}
+   (hx-include), and the drawer's Save ignores them; the form's inherited hx-select is unset (else nothing swaps). #}
 {% if error %}<p class="m-0 text-[12.5px] text-warning" data-refine-error>{{ error }}</p>
 {% elif applied %}
 <p class="m-0 flex items-start gap-1.5 text-[12.5px] text-success" data-refine-applied>{{ ui.icon('check', 14, 2.5, 'mt-0.5') }}<span>{{ _("Applied: the agent screens new hits with this instruction.") }}</span></p>
@@ -22,9 +22,9 @@
   <label class="flex flex-col gap-1"><span class="text-[12.5px] text-muted">{{ _("Is that right? Correct it or say more precisely what you are looking for:") }}</span>
     <textarea name="refine_feedback" rows="2" maxlength="800" placeholder="{{ _('e.g. yes, but only with 32 GB; dealers are fine; never above 400 €') }}" class="textarea w-full bg-base-200 text-[13px]"></textarea></label>
   <div class="flex flex-wrap gap-2">
-    <button type="button" class="btn btn-xs btn-primary" hx-post="/agents/{{ agent_id }}/refine/apply" hx-include="closest [data-refine-proposal]" hx-target="closest [id^=refine-]" hx-swap="innerHTML" hx-disabled-elt="this"
+    <button type="button" class="btn btn-xs btn-primary" hx-post="/agents/{{ agent_id }}/refine/apply" hx-include="closest [data-refine-proposal]" hx-target="closest [id^=refine-]" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-disabled-elt="this"
             onclick="const f = this.closest('form'), b = f && f.querySelector('textarea[name=screen_brief]'), s = f && f.querySelector('input[name=screen_on]'); if (b) { b.value = this.closest('[data-refine-proposal]').querySelector('[data-refine-brief]').textContent; b.dispatchEvent(new Event('input', {bubbles: true})); } if (s && !s.checked) s.click();">{{ _("Apply to agent") }}</button>
-    <button type="button" class="btn btn-xs" hx-post="/agents/{{ agent_id }}/refine" hx-include="closest [data-refine-proposal]" hx-target="closest [id^=refine-]" hx-swap="innerHTML" hx-disabled-elt="this"><span class="loading loading-spinner loading-xs hidden busy:inline-block"></span>{{ _("Revise with my feedback") }}</button>
+    <button type="button" class="btn btn-xs" hx-post="/agents/{{ agent_id }}/refine" hx-include="closest [data-refine-proposal]" hx-target="closest [id^=refine-]" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-disabled-elt="this"><span class="loading loading-spinner loading-xs hidden busy:inline-block"></span>{{ _("Revise with my feedback") }}</button>
     <button type="button" class="btn btn-xs btn-ghost" onclick="this.closest('[data-refine-proposal]').remove()">{{ _("Discard") }}</button>
   </div>
 </div>

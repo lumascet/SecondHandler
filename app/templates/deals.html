@@ -85,6 +85,8 @@
           <div class="flex flex-wrap gap-1.5">{% for pc in ps_sites %}<label class="flex cursor-pointer items-center gap-1.5 rounded-full border border-base-300 bg-base-100 px-3 py-1 text-[13px] transition-colors has-[:checked]:border-primary has-[:checked]:bg-brand-soft has-[:checked]:text-primary"><input type="checkbox" name="sites" value="{{ pc.id }}" x-model="sites"{% if not pf or pc.id in (pst.platforms or []) %} checked{% endif %} class="sr-only">{{ pc.name }}</label>{% endfor %}</div>
           {% if ps_sites_off %}<p class="m-0 text-[12.5px] text-muted">{{ _("{sites} can also be searched once you switch them on in the settings.", sites=ps_sites_off|map(attribute='name')|join(', ')) }} <a class="link link-primary" href="/settings/{{ ps_sites_off[0].id }}">{{ _("Switch on") }} →</a></p>{% endif %}
         </fieldset>{% endif %}
+        {# countries: always (with one site too: Vinted's sellers are checked by country) #}
+        <div class="md:col-span-2">{% set pc0 = (pst.countries if pf else none) %}{{ ui.countries(pc0, region_choices(), region_label(pc0)) }}</div>
         <fieldset class="m-0 flex min-w-0 flex-col gap-2 border-0 p-0 md:col-span-2">
           <legend class="mb-1 text-[12px] font-semibold tracking-wide text-muted uppercase">{{ _("Claude") }}</legend>
           <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">

@@ -63,6 +63,9 @@ class SearchAgent(SQLModel, table=True):
     # the price rules (Geizhals %, price zone) compare item + shipping when the ad ships and the shipping is known
     price_with_shipping: bool | None = None
     max_shipping: float | None = None   # hits whose known shipping costs more are held back; None = any
+    # the countries ads may come from (ISO codes, services/region.py); None = any. Sites of another country are not
+    # searched; on a site of several countries (Vinted) a hit whose seller is elsewhere is held back
+    countries: list[str] | None = Field(default=None, sa_column=Column(JSON))
 
 
 class Hit(SQLModel, table=True):
@@ -117,6 +120,8 @@ class Hit(SQLModel, table=True):
     shipping_price: float | None = None
     shipping: str | None = None
     buyer_fee: float | None = None       # the buyer fee the site states (Vinted's buyer protection), app/platforms/fees.py
+    seller_id: str | None = None         # the seller on sites of several countries (Vinted), for seller_country
+    seller_country: str | None = None    # the seller's country (ISO code) once asked (services/region.py); None = not known
     # willhaben: PayLivery on (list or ad page); "ship" alone may be the ad's handover "Versand" without it. None = not known
     paylivery: bool | None = None
     # found by an agent's first check (or a new search's): judged like a new hit but never pushed (search_agents)

@@ -304,6 +304,8 @@ templates.env.globals.update(buyer_fee_line=_fees.ad_fee)   # the buyer fee in t
 templates.env.globals.update(shipping_label=_shipping_info.label_of)
 templates.env.globals.update(vinted_offer_card=_vinted_offers_svc.card)   # a Vinted chat's price steps
 templates.env.globals.update(taste_counts=_taste_svc.counts)   # the agent's saved / discarded hits (swipes)
+from app.services import region as _region_svc  # noqa: E402
+templates.env.globals.update(region_choices=_region_svc.choices, region_label=_region_svc.label)   # country limits
 templates.env.globals.update(ad_foreign=lambda text: _translate_svc.on() and _translate_svc.foreign(text))   # the viewer's translation    # ui.ship(): shipping next to every price
 
 
@@ -837,6 +839,7 @@ async def agents_edit(agent_id: int, name: str = Form(...), interval_min: int = 
                       add_price_from: list[str] = Form([]), add_price_to: list[str] = Form([]),
                       gh_on: str | None = Form(None), gh_pct: str = Form(""), gh_level: str = Form("pct"),
                       gh_check: str | None = Form(None), km_on: str | None = Form(None), max_km: str = Form(""),
+                      countries_shown: str = Form(""), countries: list[str] = Form([]),
                       ship_shown: str = Form(""), gh_ship: str | None = Form(None), ship_on: str | None = Form(None),
                       max_shipping: str = Form(""),
                       auto_buy_shown: str = Form(""), auto_buy_on: str | None = Form(None), auto_buy_max: str = Form("")):
@@ -864,6 +867,8 @@ async def agents_edit(agent_id: int, name: str = Form(...), interval_min: int = 
         a.geizhals_pct = min(max(int(pct if pct is not None else 30), 1), 95) if gh_on and not level else None
         km = _num_or_none(max_km)      # pickup only within this distance from home
         a.max_km = min(max(int(km if km is not None else 30), 1), 2000) if km_on else None
+        if countries_shown:            # a form with the country chips (another form leaves them as they are)
+            a.countries = _region_svc.normalize(countries)
         if ship_shown:                 # a form with the shipping fields (another form leaves them as they are)
             a.price_with_shipping = bool(gh_ship)
             ship = _num_or_none(max_shipping)  # hits whose shipping costs more are held back (0 = free shipping only)
