@@ -3,6 +3,27 @@
 What changed in each release of SecondHandler, newest first. The pictures are in `docs/releases/v<version>/`;
 every GitHub release takes its text from its section here.
 
+## [SecondHandler 0.5.8](https://github.com/lumascet/SecondHandler/releases/tag/v0.5.8)
+
+A small release for a dashboard behind a reverse proxy that asks for a client certificate (mTLS): Telegram gets an
+address of its own, and the home-screen icon shows up on iPhones.
+
+### Web address
+
+- **An address for Telegram.** Settings → Web address has a second field, *Address for Telegram* (`TELEGRAM_URL` in
+  `.env`). Telegram's in-app browser cannot show a client certificate: when the dashboard's address asks for one,
+  enter a second address without it. Telegram's buttons, the bot's menu button and the Mini App open that one; links
+  in Home Assistant notifications and in the browser keep the dashboard's address. Left empty, Telegram uses the
+  dashboard's address as before.
+- Without a dashboard password, a request over either address needs the Telegram login; the home network stays open.
+- The Telegram settings page warns about a missing https:// address for the address Telegram actually opens.
+
+### Home screen
+
+- **The icon on iPhones behind mTLS.** iOS fetches the home-screen icon without the client certificate, so *Add to
+  Home Screen* showed a letter instead. A page opened on another public host now takes the icon from the address for
+  Telegram (or the dashboard's address), which needs no certificate.
+
 ## [SecondHandler 0.5.7](https://github.com/lumascet/SecondHandler/releases/tag/v0.5.7)
 
 A release about telling the app more precisely what you want: the product search takes your feedback for a second run,
