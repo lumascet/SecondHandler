@@ -512,7 +512,7 @@ def serve(port: int) -> None:
 
 
 # ------------------------------------------------------------------ screenshots
-EXTRA = {"hits-phone"}     # only when asked for (--only): pictures for release notes, not the README
+EXTRA = {"hits-phone", "swipe-phone", "agent-drawer"}     # only when asked for (--only): release notes, not the README
 SHOTS = {
     # name: (path, viewport, action)
     "dashboard": ("/", (1440, 900), None),
@@ -524,6 +524,8 @@ SHOTS = {
     "my-ads": ("/myads", (1440, 900), None),
     "telegram": ("/tg/hits", (390, 844), "tg"),
     "hits-phone": ("/hits", (390, 844), "cards"),          # release notes; not in the README
+    "swipe-phone": ("/hits/swipe", (390, 844), "no-dock"),
+    "agent-drawer": ("/agents", (1440, 900), "drawer"),     # an agent's settings: countries, shipping
 }
 
 
@@ -551,6 +553,18 @@ async def shoot(base: str, out: Path, only: set[str] | None) -> None:
             elif action == "cards":
                 await p.evaluate("document.querySelector('article[id^=hit-]').scrollIntoView(); window.scrollBy(0, -12)")
                 await p.wait_for_timeout(300)
+            elif action == "drawer":
+                await p.evaluate("document.querySelector('[x-ref=dlg]').showModal()")
+                await p.wait_for_timeout(400)
+                await p.evaluate("const d = document.querySelector('[x-ref=dlg] [data-countries]'); d.open = true;"
+                                 " d.querySelector('input[value=AT]').checked = true;"
+                                 " d.querySelector('summary strong').textContent = 'Austria';"
+                                 " d.scrollIntoView({block: 'center'})")
+                await p.wait_for_timeout(400)
+            elif action == "no-dock":       # the jobs pill floats over the swipe buttons on a phone
+                await p.evaluate("[...document.querySelectorAll('body *')].filter(e => getComputedStyle(e).position"
+                                 " === 'fixed' && e.innerText.trim() === 'Background').forEach(e => e.remove())")
+                await p.wait_for_timeout(200)
             elif action == "scroll-result":
                 await p.locator("#ps-box").scroll_into_view_if_needed()
                 await p.evaluate("window.scrollBy(0, -16)")

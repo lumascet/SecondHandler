@@ -86,6 +86,14 @@
     {% elif ps.status == 'error' %}{{ ui.msg(ps.error or _("The search failed."), 'error') }}
     {% elif ps.status in ('planning', 'searching', 'ranking', 'photos', 'prices') %}{{ ui.msg(_("This search was interrupted."), 'warn') }}{% endif %}
     {% set pairs = ps_answer_pairs(plan, ps.answers) %}
+    {# feedback for a second run, on top where it is seen: Claude plans the searches anew from these results #}
+    {% if ps.status == 'done' %}<form id="ps-refine" method="post" action="/deals/search/{{ ps.id }}/refine" x-data="{ busy: false }" @submit="busy = true" class="flex flex-col gap-2 rounded-box border border-base-300 bg-base-100 px-3.5 py-3" data-ps-refine>
+      <label for="ps-feedback-{{ ps.id }}" class="text-[13px] font-semibold">{{ _("Search again with feedback") }}</label>
+      <textarea id="ps-feedback-{{ ps.id }}" name="feedback" rows="2" maxlength="{{ ps_max_feedback }}" required placeholder="{{ _('e.g. only the Pro model, at least 512 GB, no dealers, also search the older name') }}" class="textarea w-full bg-base-200 text-[13px]"></textarea>
+      <div class="flex flex-wrap items-center gap-2.5"><button class="btn btn-sm btn-primary" :disabled="busy"><span x-show="busy" x-cloak class="loading loading-spinner loading-xs"></span>{{ _("Run again") }}</button><small class="text-[12.5px] text-muted">{{ _("Claude sees these results and your feedback, plans new searches and ranks with it. A new search; this one stays.") }}</small></div>
+    </form>{% endif %}
+    {% set fb = (ps.settings or {}).feedback %}
+    {% if fb %}<p class="text-[12.5px] text-muted" data-ps-feedback>{{ ui.icon('sparkle', 12, 2, 'mr-1 inline align-[-1px] text-primary') }}{{ _("Second run with your feedback") }}: <strong class="text-base-content">{{ fb }}</strong>{% if (ps.settings or {}).refines %} · <a href="/deals?search={{ ps.settings.refines }}#ps-result" class="link">{{ _("first run") }}</a>{% endif %}</p>{% endif %}
     {# Claude's reading of the description: the summary, then the criteria as chips (must / nice / not), the answers #}
     {% if plan.summary or pairs %}<div class="flex flex-col gap-2.5 rounded-box border border-base-300 bg-base-200 px-3.5 py-3 text-[13px]" data-ps-plan>
       {% if plan.summary %}<p class="leading-relaxed"><span class="mr-1 inline-flex items-center gap-1 font-semibold text-primary">{{ ui.icon('sparkle', 13, 2) }}{{ _("Claude's understanding") }}:</span>{{ plan.summary }}</p>{% endif %}

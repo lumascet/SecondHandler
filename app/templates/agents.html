@@ -76,7 +76,7 @@
           {{ _("every {n} min", n=a.interval_s // 60) }} · {{ _("last run {ago}", ago=a.last_run_at|ago) }}{% if a.enabled and next_run(a.id) %} · {{ _("next check {time}", time=next_run(a.id)|local('%H:%M')) }}{% endif %}<br>
           {% if a.queries %}{% set kws = a.queries|map(attribute='keyword')|select|unique|join(' · ') %}<span title="{{ kws }}">{{ _("{n} searches: {keywords}", n=a.queries|length, keywords=kws|truncate(90, true, '…')) }}</span><br>{% endif %}
           {% if a.last_rows_found is not none %}{{ _("{n} matching ads on {platform}", n='{:,}'.format(a.last_rows_found).replace(',', '.'), platform=site_names|join(', ')) }}{% endif %}
-          {% if not a.notify %} · {{ _("no push") }}{% endif %}{% if a.notify_price_drops %} · {{ _("reports price drops") }}{% endif %}{% if a.geizhals_level %} · {{ _("Geizhals: {level} or cheaper", level=deal_level_label(a.geizhals_level)) }}{% elif a.geizhals_pct %} · {{ _("{pct} % below Geizhals", pct=a.geizhals_pct) }}{% endif %}{% if (a.geizhals_level or a.geizhals_pct) and a.price_with_shipping %} · {{ _("incl. shipping") }}{% endif %}{% if a.max_km %} · {{ _("pickup within {n} km", n=a.max_km) }}{% endif %}{% if a.max_shipping is not none %} · {{ _("shipping up to {price}", price=a.max_shipping|eur) }}{% endif %}{% if a.auto_buy and a.auto_buy_max %} · <span class="font-semibold text-warning" data-auto-buy-line>{{ _("buys automatically up to {price}", price=a.auto_buy_max|eur) }}</span>{% endif %}
+          {% if not a.notify %} · {{ _("no push") }}{% endif %}{% if a.notify_price_drops %} · {{ _("reports price drops") }}{% endif %}{% if a.geizhals_level %} · {{ _("Geizhals: {level} or cheaper", level=deal_level_label(a.geizhals_level)) }}{% elif a.geizhals_pct %} · {{ _("{pct} % below Geizhals", pct=a.geizhals_pct) }}{% endif %}{% if (a.geizhals_level or a.geizhals_pct) and a.price_with_shipping %} · {{ _("incl. shipping") }}{% endif %}{% if a.max_km %} · {{ _("pickup within {n} km", n=a.max_km) }}{% endif %}{% if a.max_shipping is not none %} · {{ _("shipping up to {price}", price=a.max_shipping|eur) }}{% endif %}{% if a.countries %} · {{ region_label(a.countries) }}{% endif %}{% if a.auto_buy and a.auto_buy_max %} · <span class="font-semibold text-warning" data-auto-buy-line>{{ _("buys automatically up to {price}", price=a.auto_buy_max|eur) }}</span>{% endif %}
         </div>
         {% if a.screen %}<div class="text-[13px] text-primary" title="{{ a.screen_brief or '' }}">{{ _("Claude screens hits: {rule}", rule=thresholds.get(a.screen_min or 'match', '')) }}{% if a.geizhals_check %} · {{ _("checks the Geizhals product") }}{% endif %}</div>{% endif %}
         {% if a.last_error %}<div class="text-[13px] text-error">{{ a.last_error }}</div>{% endif %}
@@ -130,6 +130,8 @@
             {{ ui.switch_row(_("Pickup only nearby"), _("Ads that can only be picked up are shown and pushed only within this distance from your address (Settings → Shipping & pickup). Ads that ship always pass, so do ads without a known place."), a.max_km, 'name="km_on" x-model="km"') }}
             <label x-show="km" x-cloak class="mt-2 flex items-center gap-2 text-[13px]"><input type="number" name="max_km" min="1" max="2000" step="1" value="{{ a.max_km or 30 }}" class="input input-sm w-24 bg-base-200" aria-label="{{ _('km from home') }}"><span>{{ _("km from home") }}</span>{% if not home_address() %}<span class="text-warning">{{ _("No address set yet") }}</span>{% endif %}</label>
           </div>
+          {# countries: sites of another country are not searched, a Vinted seller from elsewhere goes to "Filtered" #}
+          <div class="border-t border-base-300 py-2.5">{{ ui.countries(a.countries, region_choices(), region_label(a.countries)) }}</div>
           {# shipping limit: hits whose known shipping costs more go to "Filtered"; pickup and unknown shipping pass #}
           <div class="border-t border-base-300 py-2.5" x-data="{ sh: {{ 'true' if a.max_shipping is not none else 'false' }} }">
             <input type="hidden" name="ship_shown" value="1">
@@ -216,12 +218,13 @@
             <p x-show="dirty()" x-cloak class="mt-1.5 text-[12px] text-primary">{{ _("Changes apply when you save.") }}</p>
           </div>
           <div class="rounded-box border border-base-300 bg-base-200 px-3.5 py-3">{% with screen=a.screen, brief=a.screen_brief, minimum=a.screen_min, hide=screen_hide_set(a), gh_check=a.geizhals_check %}{% include "_screen_fields.html" %}{% endwith %}
-            {# what the owner's swipes say: Claude proposes a better instruction from the saved and discarded hits #}
+            {# what the owner's swipes say: Claude proposes a better instruction from the liked (would buy or not) and discarded hits.
+               The drawer's form hands hx-select="#agent-<id>" down: "unset", or the panel's answer is never swapped in #}
             {% set tv = taste_counts(a.id) %}
             <div class="mt-3 flex flex-col gap-2 border-t border-base-300 pt-3" data-refine>
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-[12.5px] text-muted">{{ _("Your verdicts: {liked} saved, {disliked} discarded", liked=tv.liked, disliked=tv.disliked) }} · <a class="link link-primary" href="/hits/swipe?agent_id={{ a.id }}">{{ _("Swipe") }}</a></span>
-                <button type="button" class="btn btn-xs" hx-post="/agents/{{ a.id }}/refine" hx-target="#refine-{{ a.id }}" hx-swap="innerHTML" hx-disabled-elt="this"
+                <span class="text-[12.5px] text-muted">{{ _("Your verdicts: {liked} liked ({super} would buy), {disliked} discarded", liked=tv.liked, super=tv.super, disliked=tv.disliked) }} · <a class="link link-primary" href="/hits/swipe?agent_id={{ a.id }}">{{ _("Swipe") }}</a></span>
+                <button type="button" class="btn btn-xs" hx-post="/agents/{{ a.id }}/refine" hx-target="#refine-{{ a.id }}" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-disabled-elt="this"
                         title="{{ _('Claude reads the hits you saved and discarded and proposes a sharper instruction for this agent') }}"><span class="loading loading-spinner loading-xs hidden busy:inline-block"></span>{{ ui.icon('sparkle', 13) }}{{ _("Refine with my swipes") }}</button>
               </div>
               <div id="refine-{{ a.id }}"></div>

@@ -1377,3 +1377,57 @@ def test_the_geizhals_rule_judges_an_offer_without_a_new_price():
     st = ps.make_settings()
     st["gh_level"] = "cheap"
     assert ps.geizhals_passes({"price": 700.0, "title": "Mac mini M4"}, st)
+
+
+def test_feedback_starts_a_second_run_planned_with_the_first_results(app_client, wh):
+    """"Search again with feedback": a new search with the same description, settings and answers; its plan sees the
+    first run's searches, offers and the feedback, asks nothing, and the ranking gets the feedback too. The first run
+    stays as it was."""
+    fake = app_client.fake
+    fake.plan, fake.rank = QPLAN, RANK4
+    first = _sid(app_client.post("/deals/search", data={"description": "Leiser Geschirrspüler bis 300 €", "ask": "1"},
+                                 follow_redirects=False))
+    _wait(app_client, first)
+    app_client.post(f"/deals/search/{first}/answers", data={"a_kratzer": "Nur kleine"})
+    frag = _wait(app_client, first)
+    before = ps.get(first)
+    assert before.status == "done" and before.results
+    assert f'action="/deals/search/{first}/refine"' in frag and "Search again with feedback" in frag
+
+    n = len(fake.calls)
+    r = app_client.post(f"/deals/search/{first}/refine", data={"feedback": "  nur Bosch,\n keine Händler "},
+                        follow_redirects=False)
+    second = _sid(r)
+    assert r.status_code == 303 and second != first
+    frag = _wait(app_client, second)
+    row = ps.get(second)
+    assert row.status == "done" and row.description == before.description
+    assert row.settings["feedback"] == "nur Bosch, keine Händler" and row.settings["refines"] == first
+    assert row.answers == before.answers and row.plan["questions"] == QUESTIONS       # nothing asked again
+    plan_call, rank_call = fake.calls[n], fake.calls[n + 1]
+    assert plan_call["schema"] is SEARCH_PLAN_SCHEMA and rank_call["schema"] is SEARCH_RANK_SCHEMA
+    prompt = plan_call["prompt"]
+    assert "Zweiter Durchgang" in prompt and '"nur Bosch, keine Händler"' in prompt and "questions = []" in prompt
+    assert before.results[0]["title"][:40] in prompt and "– Geschirrspüler: " in prompt        # its offers, its searches
+    ranking = rank_call["system"] + rank_call["prompt"]
+    assert f"– {ps.FEEDBACK_QUESTION}: nur Bosch, keine Händler" in ranking and f"{Q1}Nur kleine" in ranking
+    assert "Second run with your feedback" in frag and "nur Bosch, keine Händler" in frag
+    assert f"/deals?search={first}#ps-result" in frag                                   # back to the first run
+    assert ps.get(first).results == before.results and not (ps.get(first).settings or {}).get("feedback")
+
+    r = app_client.post(f"/deals/search/{second}/refine", data={"feedback": "  "}, follow_redirects=False)
+    assert "msg=nofeedback" in r.headers["location"]
+    assert app_client.post("/deals/search/9999/refine", data={"feedback": "x"}).status_code == 404
+
+
+async def test_feedback_waits_for_the_search_to_finish(wh, claude):
+    claude.plan, claude.delay = QPLAN, 0.05
+    sid = ps.start("Leiser Geschirrspüler", ps.make_settings(ask=True, photos=False))
+    with pytest.raises(ps.Busy):
+        ps.refine(sid, "nur Bosch")                     # still running
+    await _finish()
+    assert ps.get(sid).status == "asking"
+    with pytest.raises(ValueError):
+        ps.refine(sid, "nur Bosch")                     # waits for its answers: not done
+    with pytest.raises(KeyError):
+        ps.refine(9999, "nur Bosch")

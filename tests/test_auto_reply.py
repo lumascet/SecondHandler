@@ -15,7 +15,7 @@ from app.db import (
     utcnow,
 )
 from app.llm.base import LLMError, LLMResult
-from app.services import chats
+from app.services import chats, ha_actions
 from app.willhaben.account import AccountClient
 
 
@@ -209,10 +209,11 @@ async def test_draft_keeps_claudes_alternatives_cleaned(env):
     with session() as db:
         assert db.get(Draft, d.id).alternatives == d.alternatives
     backend.data = {"alternatives": [{"label": "", "instruction": ""}]}
-    assert (await chats.draft_reply("c1")).alternatives is None
-    # a revision is a new draft with its own alternatives
+    latest = await chats.draft_reply("c1")
+    assert latest.alternatives is None
+    # a revision is a new draft with its own alternatives (of the open draft: the older ones were replaced)
     backend.data = {"alternatives": [{"label": "🏠 Nur Abholung", "instruction": "Kein Versand."}]}
-    new = await chats.revise_and_offer(d.id, "freundlicher")
+    new = await chats.revise_and_offer(latest.id, "freundlicher")
     assert new.alternatives == [{"label": "🏠 Nur Abholung", "instruction": "Kein Versand."}]
 
 
@@ -697,3 +698,23 @@ async def test_a_revise_that_ends_after_the_send_offers_no_second_answer(env, mo
     with session() as db:
         assert db.get(Draft, d.id).status == "sent"
         assert not db.exec(select(Draft).where(Draft.status == "draft")).all()
+
+
+async def test_a_new_draft_replaces_the_older_open_ones(env, monkeypatch):
+    """Suggesting again does not stack drafts: the older open ones are discarded (not by the owner: the message
+    stays waiting) and their Telegram offers lose their buttons; one being sent is left alone."""
+    settled = []
+    monkeypatch.setattr("app.services.telegram.settle_later", lambda tags, line, url=None: settled.append((tags, line)))
+    first = await chats.draft_reply("c1")
+    with session() as db:
+        db.add(Draft(conversation_id="c1", text="unterwegs", status="sending"))
+        db.commit()
+    second = await chats.draft_reply("c1")
+    third = await chats.draft_reply("c1")
+    with session() as db:
+        rows = {d.id: d for d in db.exec(select(Draft).where(Draft.conversation_id == "c1"))}
+    assert [d.id for d in rows.values() if d.status == "draft"] == [third.id]
+    assert rows[first.id].status == rows[second.id].status == "discarded" and not rows[first.id].dismissed
+    assert any(d.status == "sending" for d in rows.values())
+    assert [tags for tags, _ in settled] == [[ha_actions.tag_for(first.id)], [ha_actions.tag_for(second.id)]]
+    assert all(line.endswith("Replaced by a newer draft") for _, line in settled)

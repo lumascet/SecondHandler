@@ -57,6 +57,14 @@
       {% if not home_address() %}<span style="font-size: 13px; color: #B07800">{{ _("No address set yet") }}</span>{% endif %}
     </div>
 
+    {# countries: sites of another country are not searched, a Vinted seller from elsewhere goes to "Filtered" #}
+    <div class="sh">{{ _("Countries") }}</div>
+    <div class="sec" style="padding: 10px 14px; display: flex; flex-direction: column; gap: 8px" data-countries>
+      <input type="hidden" name="countries_shown" value="1">
+      <div style="display: flex; flex-wrap: wrap; gap: 6px 14px">{% for code, label in region_choices() %}<label style="display: flex; align-items: center; gap: 6px; font-size: 14px"><input type="checkbox" name="countries" value="{{ code }}"{% if a.countries and code in a.countries %} checked{% endif %}>{{ label }}</label>{% endfor %}</div>
+      <span class="sub">{{ _("None ticked: all countries. Sites of another country are not searched (willhaben, Shpock: Austria; Kleinanzeigen: Germany); on Vinted each seller's country is checked for the offers found.") }}</span>
+    </div>
+
     {# shipping limit: hits whose known shipping costs more go to "Filtered"; pickup and unknown shipping pass #}
     <div class="sh">{{ _("Limit the shipping") }}</div>
     <div class="sec" style="padding: 10px 14px; display: flex; flex-direction: column; gap: 8px" data-shipping-limit>

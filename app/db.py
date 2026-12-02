@@ -63,6 +63,9 @@ class SearchAgent(SQLModel, table=True):
     # the price rules (Geizhals %, price zone) compare item + shipping when the ad ships and the shipping is known
     price_with_shipping: bool | None = None
     max_shipping: float | None = None   # hits whose known shipping costs more are held back; None = any
+    # the countries ads may come from (ISO codes, services/region.py); None = any. Sites of another country are not
+    # searched; on a site of several countries (Vinted) a hit whose seller is elsewhere is held back
+    countries: list[str] | None = Field(default=None, sa_column=Column(JSON))
 
 
 class Hit(SQLModel, table=True):
@@ -117,6 +120,8 @@ class Hit(SQLModel, table=True):
     shipping_price: float | None = None
     shipping: str | None = None
     buyer_fee: float | None = None       # the buyer fee the site states (Vinted's buyer protection), app/platforms/fees.py
+    seller_id: str | None = None         # the seller on sites of several countries (Vinted), for seller_country
+    seller_country: str | None = None    # the seller's country (ISO code) once asked (services/region.py); None = not known
     # willhaben: PayLivery on (list or ad page); "ship" alone may be the ad's handover "Versand" without it. None = not known
     paylivery: bool | None = None
     # found by an agent's first check (or a new search's): judged like a new hit but never pushed (search_agents)
@@ -185,6 +190,9 @@ class HitVote(SQLModel, table=True):
     body: str | None = None                        # the start of the ad's text
     reason: str | None = None                      # Claude's screening note at the time, if any
     liked: bool
+    # a liked hit: True = super like (the owner would buy it / bought it; the hit is kept), False = a like (a good deal
+    # that interests, not one to buy; only the taste is kept, not the ad), None = kept with Save (before the two)
+    would_buy: bool | None = None
     created_at: datetime = Field(default_factory=utcnow)
 
 
@@ -866,6 +874,10 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "kleinanzeigen_api_auth": "",
     "kleinanzeigen_post_default": "0",   # new ads: the "also on Kleinanzeigen" box starts ticked
     "kleinanzeigen_zip": "",             # the postcode for ads posted there (empty: what the form prefills)
+    "kleinanzeigen_ship_mode": "own",    # a shipping item there: own (from Austria, a note in the text) | pickup | kleinanzeigen
+    "kleinanzeigen_ship_small": "",      # own shipping's amount per parcel size (PayLivery XS/S, M, L); empty: "nach Absprache"
+    "kleinanzeigen_ship_medium": "",
+    "kleinanzeigen_ship_large": "",
     "willhaben_app_key": "",
     # the ad pane's "Message the seller": standard questions offered as chips, one per line
     "contact_questions": "Ist der Artikel noch verfügbar?\nIst Versand möglich?\nIst preislich noch etwas machbar?\n"

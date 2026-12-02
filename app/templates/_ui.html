@@ -274,3 +274,15 @@
   <div class="flex min-w-0 flex-col gap-2.5 p-3.5 max-sm:p-0">{{ skel('h-3.5 w-11/12') }}{{ skel('h-3.5 w-3/5') }}{{ skel('h-5 w-20') }}{{ skel('h-2.5 w-4/5') }}{{ skel('h-2.5 w-1/2') }}</div>
 </article>
 {%- endmacro %}
+
+
+{# The countries ads may come from (services/region.py): chips like the sites', none ticked = all countries. A form
+   that shows it sends countries_shown, so a form without it leaves the stored choice alone. #}
+{% macro countries(selected, choices, summary) -%}
+<details class="text-[13px]" data-countries{% if selected %} open{% endif %}>
+  <summary class="cursor-pointer select-none"><span class="text-muted">{{ _("Countries") }}:</span> <strong>{{ summary }}</strong></summary>
+  <input type="hidden" name="countries_shown" value="1">
+  <div class="mt-2 flex flex-wrap gap-1.5">{% for code, label in choices %}<label class="flex cursor-pointer items-center gap-1.5 rounded-full border border-base-300 bg-base-100 px-2.5 py-0.5 text-[12.5px] transition-colors has-[:checked]:border-primary has-[:checked]:bg-brand-soft has-[:checked]:text-primary"><input type="checkbox" name="countries" value="{{ code }}"{% if selected and code in selected %} checked{% endif %} class="sr-only">{{ label }}</label>{% endfor %}</div>
+  <small class="mt-1.5 block text-[12px] text-muted">{{ _("None ticked: all countries. Sites of another country are not searched (willhaben, Shpock: Austria; Kleinanzeigen: Germany); on Vinted each seller's country is checked for the offers found.") }}</small>
+</details>
+{%- endmacro %}

@@ -67,7 +67,9 @@ def test_the_list_shows_open_chats_and_finished_behind_their_filter(client):  # 
     assert "Ding o1" in tg and "Ding f1" not in tg and "Ding f1" in client.get("/tg/chats?show=finished").text
 
 
-def test_a_chat_finished_today_stays_in_the_list_with_its_tag(client):  # noqa: F811
+def test_a_chat_finished_today_leaves_open_at_once(client):  # noqa: F811
+    """Open and finished at the same time made no sense (12-01): finished goes under Finished, also on its first day."""
     _conv("n1", ("out", "Funktioniert mit jedem Anschluss.", None), ("in", "ok, vielen dank", None))
-    page = client.get("/chats").text
+    assert "Ding n1" not in client.get("/chats").text
+    page = client.get("/chats?show=finished").text
     assert "Ding n1" in page and "data-finished" in page

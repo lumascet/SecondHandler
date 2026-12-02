@@ -304,6 +304,8 @@ templates.env.globals.update(buyer_fee_line=_fees.ad_fee)   # the buyer fee in t
 templates.env.globals.update(shipping_label=_shipping_info.label_of)
 templates.env.globals.update(vinted_offer_card=_vinted_offers_svc.card)   # a Vinted chat's price steps
 templates.env.globals.update(taste_counts=_taste_svc.counts)   # the agent's saved / discarded hits (swipes)
+from app.services import region as _region_svc  # noqa: E402
+templates.env.globals.update(region_choices=_region_svc.choices, region_label=_region_svc.label)   # country limits
 templates.env.globals.update(ad_foreign=lambda text: _translate_svc.on() and _translate_svc.foreign(text))   # the viewer's translation    # ui.ship(): shipping next to every price
 
 
@@ -837,6 +839,7 @@ async def agents_edit(agent_id: int, name: str = Form(...), interval_min: int = 
                       add_price_from: list[str] = Form([]), add_price_to: list[str] = Form([]),
                       gh_on: str | None = Form(None), gh_pct: str = Form(""), gh_level: str = Form("pct"),
                       gh_check: str | None = Form(None), km_on: str | None = Form(None), max_km: str = Form(""),
+                      countries_shown: str = Form(""), countries: list[str] = Form([]),
                       ship_shown: str = Form(""), gh_ship: str | None = Form(None), ship_on: str | None = Form(None),
                       max_shipping: str = Form(""),
                       auto_buy_shown: str = Form(""), auto_buy_on: str | None = Form(None), auto_buy_max: str = Form("")):
@@ -864,6 +867,8 @@ async def agents_edit(agent_id: int, name: str = Form(...), interval_min: int = 
         a.geizhals_pct = min(max(int(pct if pct is not None else 30), 1), 95) if gh_on and not level else None
         km = _num_or_none(max_km)      # pickup only within this distance from home
         a.max_km = min(max(int(km if km is not None else 30), 1), 2000) if km_on else None
+        if countries_shown:            # a form with the country chips (another form leaves them as they are)
+            a.countries = _region_svc.normalize(countries)
         if ship_shown:                 # a form with the shipping fields (another form leaves them as they are)
             a.price_with_shipping = bool(gh_ship)
             ship = _num_or_none(max_shipping)  # hits whose shipping costs more are held back (0 = free shipping only)
@@ -1336,8 +1341,8 @@ async def hit_state(request: Request, hit_id: int, state: str = Form(...)):
 
 @app.get("/hits/swipe", response_class=HTMLResponse)
 async def hits_swipe(request: Request, agent_id: int | None = None):
-    """The new hits one at a time: swipe right to save, left to discard (Tinder-like). Each verdict is kept for the
-    agent's taste (services/taste.py)."""
+    """The new hits one at a time: swipe right to like (taste only), up to super like (would buy: saved), left to
+    discard (Tinder-like). Each verdict is kept for the agent's taste (services/taste.py)."""
     with session() as db:
         q = select(Hit).where(Hit.state == "new")
         if agent_id:
@@ -1348,10 +1353,14 @@ async def hits_swipe(request: Request, agent_id: int | None = None):
 
 
 @app.post("/hits/{hit_id}/vote")
-async def hit_vote(hit_id: int, liked: str = Form(...)):
-    """A swipe: right saves the hit, left discards it (ignored); both are kept for the agent's taste."""
-    like = liked in ("1", "true", "yes")
-    hits = owner_actions.set_hit_state([hit_id], "saved" if like else "ignored")
+async def hit_vote(hit_id: int, liked: str = Form(""), vote: str = Form("")):
+    """A swipe, kept for the agent's taste: right (like) a good deal that interests but is not one to buy – the hit is
+    only marked seen, the ad not kept; up (super like) one the owner would buy – the hit is saved; left discards it
+    (ignored). An older page sends liked=1/0: a like / a discard."""
+    if vote not in owner_actions.VOTES:
+        vote = "like" if liked in ("1", "true", "yes") else "dislike"
+    state = {"like": "seen", "super": "saved", "dislike": "ignored"}[vote]
+    hits = owner_actions.set_hit_state([hit_id], state, vote=vote)
     if not hits:
         raise HTTPException(404)
     return JSONResponse({"ok": True, "state": hits[0].state})
@@ -1539,7 +1548,7 @@ def _chat_list(show_hidden: bool) -> dict[str, Any]:
     ka_on = platforms.enabled("kleinanzeigen") and ("kleinanzeigen" in have
                                                     or bool(site_accounts.state("kleinanzeigen")["logged_in"]))
     return {"convs": convs, "open_drafts": open_drafts, "hidden_count": hidden_count, "show_hidden": show_hidden,
-            "waiting": waiting, "finished": o["finished"], "finished_fresh": o["finished_fresh"], "finished_why": o["finished_why"], "unread_by_chat": o["unread"], "thumbs": o["thumbs"], "wh_on": wh_on, "vinted_on": vinted_on, "ka_on": ka_on,
+            "waiting": waiting, "finished": o["finished"], "finished_why": o["finished_why"], "unread_by_chat": o["unread"], "thumbs": o["thumbs"], "wh_on": wh_on, "vinted_on": vinted_on, "ka_on": ka_on,
             "multi_site": vinted_on or ka_on}
 
 
@@ -2126,7 +2135,9 @@ async def myads_page(request: Request, msg: str | None = None, show_hidden: bool
                   hidden_count=len(hidden), show_hidden=show_hidden, sold_count=len(sold), show_sold=show_sold,
                   inactive_count=len(inactive), show_inactive=show_inactive, sections=sections,
                   vinted_ok=site_accounts.state("vinted")["logged_in"] is not False,   # unknown: try it
-                  ka_ok=crosspost_kleinanzeigen.available(),
+                  ka_ok=crosspost_kleinanzeigen.available(), ka_ship_default=crosspost_kleinanzeigen.ship_setting(),
+                  ka_ship_labels={"own": t("Own shipping"), "pickup": t("Pickup only"),
+                                  "kleinanzeigen": t("Kleinanzeigen shipping")},
                   reviewing=set(my_ads.in_review()))   # "Passiv" + fresh: in review; older: willhaben took it offline
 
 
@@ -2405,12 +2416,15 @@ async def myads_to_willhaben(request: Request, ad_id: str):
 
 
 @app.post("/agents/{agent_id}/refine", response_class=HTMLResponse)
-async def agent_refine(request: Request, agent_id: int):
-    """"Refine with my swipes": Claude's proposal for the agent's instruction, to take into the form or leave."""
+async def agent_refine(request: Request, agent_id: int, refine_feedback: str = Form(""),
+                       refine_understanding: str = Form(""), refine_brief: str = Form("")):
+    """"Refine with my swipes": what Claude understands the owner wants and the instruction it proposes; with
+    `refine_feedback` the owner's correction of the previous proposal (sent back with it) revises them."""
     from app.services import taste
     error = proposal = None
     try:
-        proposal = await taste.suggest(agent_id)
+        proposal = await taste.suggest(agent_id, refine_feedback or None,
+                                       {"understanding": refine_understanding, "brief": refine_brief})
     except ValueError as e:
         error = str(e)
     except Exception as e:  # noqa: BLE001 - Claude down, over the limit: said in the panel
@@ -2418,6 +2432,19 @@ async def agent_refine(request: Request, agent_id: int):
         error = t("Claude did not answer: {error}", error=e)
     return templates.TemplateResponse(request, "_agent_refine.html",
                                       {"agent_id": agent_id, "p": proposal, "error": error})
+
+
+@app.post("/agents/{agent_id}/refine/apply", response_class=HTMLResponse)
+async def agent_refine_apply(request: Request, agent_id: int, refine_brief: str = Form("")):
+    """The agreed proposal into the agent: its instruction, the screening on (services/taste.apply)."""
+    from app.services import taste
+    try:
+        a = taste.apply(agent_id, refine_brief)
+    except ValueError as e:
+        return templates.TemplateResponse(request, "_agent_refine.html", {"agent_id": agent_id, "p": None,
+                                                                          "error": str(e)})
+    return templates.TemplateResponse(request, "_agent_refine.html", {"agent_id": agent_id, "p": None, "error": None,
+                                                                      "applied": a.screen_brief})
 
 
 @app.post("/myads/{ad_id}/paylivery")
@@ -2446,6 +2473,9 @@ async def myads_vinted_sync(request: Request, ad_id: str):
 async def myads_kleinanzeigen(request: Request, ad_id: str):
     """The own ad on Kleinanzeigen through its posting form, as a background job (services/crosspost_kleinanzeigen.py)."""
     from app.services import crosspost_kleinanzeigen
+    form = await request.form()
+    if "ship" in form:                          # the List form's shipping choice: kept on the ad, empty = the setting
+        crosspost_kleinanzeigen.set_ship(ad_id, str(form.get("ship") or ""))
     return _queued(request, 1 if crosspost_kleinanzeigen.enqueue(ad_id) else 0)
 
 
@@ -3736,8 +3766,15 @@ def _platform_row(p: Any) -> dict[str, Any]:
             "auth_env": (get_settings().kleinanzeigen_api_auth.strip() if p.id == "kleinanzeigen"
                          and st.get("auth_source") == "env" else ""),
             "fb_location": _fb_location() if p.id == "facebook" else None,
-            "ka_post": {"default": get_setting("kleinanzeigen_post_default") == "1",
-                        "zip": get_setting("kleinanzeigen_zip")} if p.id == "kleinanzeigen" else None}
+            "ka_post": _ka_post() if p.id == "kleinanzeigen" else None}
+
+
+def _ka_post() -> dict[str, Any]:
+    """The Kleinanzeigen posting card: the default box, the postcode and how a shipping item is offered there."""
+    from app.services import crosspost_kleinanzeigen as cka
+    return {"default": get_setting("kleinanzeigen_post_default") == "1", "zip": get_setting("kleinanzeigen_zip"),
+            "ship_mode": cka.ship_setting(),
+            "ship": {size: get_setting(f"kleinanzeigen_ship_{size}").replace(".", ",") for size in ("small", "medium", "large")}}
 
 
 def _fb_location() -> dict[str, Any] | None:
@@ -3759,8 +3796,21 @@ async def settings_platform(request: Request, pid: str):
         zip_code = str(form.get("zip") or "").strip()
         if zip_code and not re.fullmatch(r"\d{4,5}", zip_code):
             return back(f"/settings/{p.id}?msg={quote(t('The postcode has 4 or 5 digits'), safe='')}#s-ka-zip")
+        from app.services import crosspost_kleinanzeigen as cka
+        amounts = {}
+        for size in ("small", "medium", "large"):          # only the fields the form has (another form keeps them)
+            if f"ship_{size}" in form:
+                raw = str(form.get(f"ship_{size}") or "").strip()
+                value = cka.parse_amount(raw)
+                if raw and value is None:
+                    return back(f"/settings/{p.id}?msg={quote(t('The shipping amount is not a price'), safe='')}#s-ka-ship")
+                amounts[size] = f"{value:.2f}" if value else ""
         set_setting("kleinanzeigen_post_default", "1" if form.get("post_default") else "0")
         set_setting("kleinanzeigen_zip", zip_code)
+        if form.get("ship_mode") in ("own", "pickup", "kleinanzeigen"):
+            set_setting("kleinanzeigen_ship_mode", str(form.get("ship_mode")))
+        for size, value in amounts.items():
+            set_setting(f"kleinanzeigen_ship_{size}", value)
         return back(f"/settings/{p.id}?msg={quote(t('Changes saved'), safe='')}#s-ka-post")
     set_setting(f"platform_{p.id}_enabled", "1" if form.get("enabled") else "0")
     set_setting(f"platform_{p.id}_product_search", "1" if form.get("product_search") else "0")

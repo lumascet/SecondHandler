@@ -21,24 +21,32 @@ def _agent_with_hits(n=6):
         return a.id
 
 
-def test_a_swipe_saves_or_discards_and_is_remembered():
+def test_a_swipe_likes_super_likes_or_discards_and_is_remembered():
+    """Right (like): a good deal, not one to buy – the taste keeps it, the hit is only marked seen, not saved. Up
+    (super like): one the owner would buy – saved. Left: ignored. The plain Save button counts as liked."""
     aid = _agent_with_hits()
     from app.main import app
     with TestClient(app) as c:
         page = c.get(f"/hits/swipe?agent_id={aid}").text
         assert page.count("data-swipe-card data-id") == 6 and "Mini PC 5" in page
+        assert 'data-swipe-btn="super"' in page and "data-swipe-super" in page
         with session() as db:
             ids = [h.id for h in db.query(Hit).order_by(Hit.id)]
-        assert c.post(f"/hits/{ids[0]}/vote", data={"liked": "1"}).json()["state"] == "saved"
-        assert c.post(f"/hits/{ids[1]}/vote", data={"liked": "0"}).json()["state"] == "ignored"
-        c.post(f"/hits/{ids[2]}/state", data={"state": "saved"})             # the plain Save button counts too
-        assert c.get(f"/hits/swipe?agent_id={aid}").text.count("data-swipe-card data-id") == 3
+        assert c.post(f"/hits/{ids[0]}/vote", data={"vote": "like"}).json()["state"] == "seen"
+        assert c.post(f"/hits/{ids[1]}/vote", data={"vote": "dislike"}).json()["state"] == "ignored"
+        assert c.post(f"/hits/{ids[2]}/vote", data={"vote": "super"}).json()["state"] == "saved"
+        assert c.post(f"/hits/{ids[3]}/vote", data={"liked": "1"}).json()["state"] == "seen"   # an older page: a like
+        c.post(f"/hits/{ids[4]}/state", data={"state": "saved"})             # the plain Save button counts too
+        assert c.get(f"/hits/swipe?agent_id={aid}").text.count("data-swipe-card data-id") == 1
+        saved = c.get(f"/hits?agent_id={aid}&state=saved").text
+        assert "Mini PC 2" in saved and "Mini PC 0" not in saved             # a like is not kept as an ad
     with session() as db:
-        votes = {v.ad_id: v.liked for v in db.query(HitVote)}
-        db.delete(db.get(Hit, ids[0]))                                       # a cleared hit: its verdict stays
+        votes = {v.ad_id: (v.liked, v.would_buy) for v in db.query(HitVote)}
+        db.delete(db.get(Hit, ids[2]))                                       # a cleared hit: its verdict stays
         db.commit()
-    assert votes == {"100": True, "101": False, "102": True}
-    assert taste.counts(aid) == {"liked": 2, "disliked": 1}
+    assert votes == {"100": (True, False), "101": (False, None), "102": (True, True), "103": (True, False),
+                     "104": (True, None)}
+    assert taste.counts(aid) == {"liked": 4, "super": 1, "disliked": 1}
 
 
 def test_the_latest_verdicts_balanced():
@@ -55,24 +63,52 @@ async def test_claude_proposes_a_sharper_instruction(monkeypatch):
     aid = _agent_with_hits()
     with session() as db:
         for h in db.query(Hit):
-            taste.record(h, liked="16 GB" in (h.body or ""))
+            taste.record(h, liked="16 GB" in (h.body or ""), would_buy=h.ad_id == "101")
     seen = []
 
     class Fake:
         async def complete(self, *, system, prompt, schema, images=None):
             seen.append(prompt)
-            return LLMResult(data={"brief": "Mini-PC mit i5 und 16 GB, kein Celeron", "changes": ["Celeron raus"]},
-                             model="f")
+            revised = "Rückmeldung des Besitzers" in prompt
+            return LLMResult(data={"understanding": "Du suchst einen Mini-PC mit i5 und 16 GB"
+                                                    + (", nur mit 32 GB." if revised else "."),
+                                   "brief": "Mini-PC mit i5 und " + ("32 GB" if revised else "16 GB") + ", kein Celeron",
+                                   "changes": ["Celeron raus"]}, model="f")
     monkeypatch.setattr(taste, "get_backend", lambda *a: Fake())
     p = await taste.suggest(aid)
-    assert p["brief"].startswith("Mini-PC mit i5") and p["liked"] == 3 and p["disliked"] == 3
+    assert p["brief"].startswith("Mini-PC mit i5") and p["liked"] == 3 and p["super"] == 1 and p["disliked"] == 3
     assert "Bisherige Anweisung: Mini-PC mit mindestens 16 GB" in seen[0] and "Celeron" in seen[0]
+    assert "- [würde kaufen] Mini PC 1" in seen[0] and "- [interessant] Mini PC 3" in seen[0]
+    assert "- Mini PC 0" in seen[0]                                          # a discarded one: no mark
     from app.main import app
     with TestClient(app) as c:
         frag = c.post(f"/agents/{aid}/refine").text
-        assert "data-refine-proposal" in frag and "kein Celeron" in frag and "Use this" in frag
+        assert "data-refine-proposal" in frag and "kein Celeron" in frag and "Apply to agent" in frag
+        assert "This is how Claude understands you" in frag and "Du suchst einen Mini-PC mit i5 und 16 GB." in frag
+        assert 'name="refine_feedback"' in frag and "Revise with my feedback" in frag
         page = c.get("/agents").text
-        assert f'hx-post="/agents/{aid}/refine"' in page and "3 saved, 3 discarded" in page
+        assert f'hx-post="/agents/{aid}/refine"' in page and "3 liked (1 would buy), 3 discarded" in page
+
+        # the owner corrects it: the feedback goes back with the previous proposal, and wins
+        frag = c.post(f"/agents/{aid}/refine", data={"refine_feedback": "  nur mit\n 32 GB ",
+                                                     "refine_understanding": "Du suchst einen Mini-PC mit i5 und 16 GB.",
+                                                     "refine_brief": "Mini-PC mit i5 und 16 GB, kein Celeron"}).text
+        assert "nur mit 32 GB." in frag and "Mini-PC mit i5 und 32 GB, kein Celeron" in frag
+        assert 'Rückmeldung des Besitzers dazu (hat Vorrang): "nur mit 32 GB"' in seen[-1]
+        assert "Verständnis: Du suchst einen Mini-PC mit i5 und 16 GB." in seen[-1]
+
+        # applied: the agent's instruction, the screening on
+        with session() as db:
+            a = db.get(SearchAgent, aid)
+            a.screen = False
+            db.add(a)
+            db.commit()
+        frag = c.post(f"/agents/{aid}/refine/apply", data={"refine_brief": "Mini-PC mit i5 und 32 GB, kein Celeron"}).text
+        assert "data-refine-applied" in frag
+        with session() as db:
+            a = db.get(SearchAgent, aid)
+            assert a.screen and a.screen_brief == "Mini-PC mit i5 und 32 GB, kein Celeron"
+        assert "data-refine-error" in c.post(f"/agents/{aid}/refine/apply", data={"refine_brief": " "}).text
 
 
 async def test_too_few_verdicts_say_so():

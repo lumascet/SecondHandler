@@ -40,7 +40,6 @@ def _account() -> AccountClient:
     return AccountClient(get_session())
 
 
-FINISHED_STAYS_H = 24        # a finished chat stays in the list this long after its last message
 
 
 def sync_window() -> tuple[int, datetime | None]:
@@ -828,13 +827,10 @@ def overview(db) -> dict[str, Any]:
             why[cid] = "delivered"          # the package arrived and they have not written since
             return True
         return False
+    # a finished chat leaves "Open" at once (the owner, 12-01: open and finished at the same time made no sense);
+    # it stays under "Finished" and "All"
     done = {cid for cid in by_id if finished(cid)}
-    # finished, but within the last day: still in the list (with its tag) – 10-30 a buyer's "ok, vielen dank" took
-    # the newest chat out of the list minutes after it came, and it looked lost
-    recent = datetime.now(timezone.utc) - timedelta(hours=FINISHED_STAYS_H)
-    fresh = {cid for cid in done if by_id[cid].last_message_at is not None and _aware(by_id[cid].last_message_at) >= recent}
     return {"convs": convs, "shown": shown, "old": old, "open_drafts": open_drafts, "finished": done, "finished_why": why,
-            "finished_fresh": fresh,
             "thumbs": _thumbs(db, convs),
             "waiting": {cid for cid, d in last_dir.items() if d == "in" and cid not in done}, "unread": unread}
 
@@ -1047,7 +1043,11 @@ def intent_label(intent: str | None) -> str:
 
 
 @timeline.scoped(conversation_id="conversation_id")
-async def draft_reply(conversation_id: str, hint: str | None = None, auto: bool = False) -> Draft:
+async def draft_reply(conversation_id: str, hint: str | None = None, auto: bool = False,
+                      replace: bool = True) -> Draft:
+    """Claude's answer for the chat, stored as an open draft. With `replace` the chat's older open drafts go (see
+    _replace_older): one suggestion at a time, not a stack to discard one by one. revise_draft passes False: it
+    replaces its own draft once it knows that one was not sent meanwhile."""
     conv = await ensure_ad_context(conversation_id)
     if conv is None:
         raise LLMError(t("Conversation not found"))
@@ -1077,9 +1077,27 @@ async def draft_reply(conversation_id: str, hint: str | None = None, auto: bool 
         db.add(draft)
         db.commit()
         db.refresh(draft)
+    if replace:
+        _replace_older(draft)
     from app.services import translate
     translate.schedule_draft(draft.id)          # in the other person's language: its translation for me
     return draft
+
+
+def _replace_older(new: Draft) -> list[int]:
+    """The chat's open drafts older than `new` are discarded (the app's own discard: the message stays waiting) and
+    their Telegram offers lose their buttons; only the draft's own message, not the chat's, which the new offer may
+    take over. Drafts on their way (sending, pending) are left alone. The ids discarded."""
+    from app.config import get_settings
+    from app.services import ha_actions, telegram
+    with session() as db:
+        old = list(db.exec(select(Draft).where(Draft.conversation_id == new.conversation_id, Draft.status == "draft",
+                                               Draft.id != new.id)))
+    url = f"{get_settings().public_url.rstrip('/')}/chats/{new.conversation_id}"
+    for d in old:
+        discard_draft(d.id)
+        telegram.settle_later([ha_actions.tag_for(d.id)], "↻ " + t("Replaced by a newer draft"), url)
+    return [d.id for d in old]
 
 
 async def compose(conv: Conversation, msgs_t: list[tuple[str, datetime | None, str]], *, auto: bool,
@@ -1864,7 +1882,7 @@ async def revise(draft_id: int, instruction: str, *, chosen: bool = False) -> Dr
                 "Privatverkauf).")
     else:
         hint = f"Mein bisheriger Entwurf war: „{old.text}“. Überarbeite ihn so: {instruction}"
-    new = await draft_reply(conv.id, hint=hint, auto=bool(old.auto))
+    new = await draft_reply(conv.id, hint=hint, auto=bool(old.auto), replace=False)
     with session() as db:                  # Claude took its time: the old draft may have been sent meanwhile
         still_open = (db.get(Draft, draft_id) or Draft(conversation_id="", text="", status="gone")).status == "draft"
     if not still_open:

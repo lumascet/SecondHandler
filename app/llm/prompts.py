@@ -799,8 +799,9 @@ SEARCH_PLAN_SCHEMA: dict[str, Any] = {
 
 
 def search_plan_prompt(*, description: str, max_queries: int, unusual_names: bool, other_categories: bool,
-                       ask: bool = True, condition: str | None = None) -> str:
-    """condition: the person's choice in the form ("nur neu", "nur gebraucht"), None = either."""
+                       ask: bool = True, condition: str | None = None, refine: str | None = None) -> str:
+    """condition: the person's choice in the form ("nur neu", "nur gebraucht"), None = either. refine: a second run's
+    block (product_search.refine_block: the first run and the person's feedback on it)."""
     lines = ["Beschreibung der Person:", description.strip(), "", f"Höchstzahl an Suchen: {max_queries}"]
     if condition:
         lines.append(f"Zustand laut Formular: {condition}. Frag nicht nach Zustand oder neu/gebraucht.")
@@ -812,6 +813,8 @@ def search_plan_prompt(*, description: str, max_queries: int, unusual_names: boo
         lines += ["", SEARCH_OTHER_CATEGORIES.strip()]
     if unusual_names or other_categories:
         lines.append("Mindestens die Hälfte der Suchen bleiben trotzdem naheliegende, direkte Suchen.")
+    if refine:
+        lines += ["", refine.strip()]
     lines += ["", "Aufgabe: Fasse den Bedarf zusammen und plane die Suchen."]
     return "\n".join(lines)
 

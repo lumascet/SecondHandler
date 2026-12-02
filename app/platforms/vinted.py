@@ -103,7 +103,8 @@ def parse_listing(item: dict[str, Any], host: str = HOST) -> Listing:
                    is_private=(not user.get("isBusiness")) if "isBusiness" in user else None, is_bumped=None,
                    status="reserved" if (p.get("is_reserved") or p.get("isReserved") or item.get("is_reserved"))
                    else "active", platform="vinted", item_condition=item_condition,
-                   item_condition_label=item_condition_label, buyer_fee=fee)
+                   item_condition_label=item_condition_label, buyer_fee=fee,
+                   seller_id=str(user["id"]) if user.get("id") else None)
 
 
 _RESERVED = re.compile(r'"is_reserved"\s*:\s*true')     # the item page's own flag (the label: "Reserviert")
@@ -369,6 +370,7 @@ class VintedPlatform(Platform):
     host = "vinted.at"
     api_host = HOST
     home_country = "AT"
+    country_per_ad = True
     hosts = HOSTS
     image_hosts = ("vinted.net",)
     locale = "de-AT"
