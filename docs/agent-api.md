@@ -26,7 +26,7 @@ MCP process takes the token as `WH_AGENT_TOKEN`.
 ## Security
 
 The token protects the API only together with a dashboard password. Without `DASHBOARD_PASSWORD` the app counts every
-request that does not come in over the configured web address (Settings → Web address) as "home network" and lets it
+request that does not come in over one of the configured web addresses (Settings → Web address) as "home network" and lets it
 in without any login or token – the API included, sending messages and stopping purchases too. A port forwarded in
 the router to the app's IP, or a client that simply sends another `Host` header, gets in that way. Settings → AI agent
 shows a warning while no password is set.
@@ -147,8 +147,8 @@ than willhaben, are not known to the app and do not show up.
   notifications, the agent's event kinds, timeline, language.
 - Never readable nor changeable: tokens, passwords, secrets and logins (the API token, the webhook and its secret,
   Home Assistant, Telegram, Google, carrier logins, the payment card, site credentials), `.env` values, internal
-  bookkeeping, and the web address (`public_url`): without a dashboard password it decides which requests need a
-  login, and the Telegram button opens the app there, so only the settings page changes it. Printers and the Facebook location are left to the settings pages (they need a test run).
+  bookkeeping, and the web addresses (`public_url`, `telegram_url`): without a dashboard password they decide which
+  requests need a login, and the Telegram button opens the app there, so only the settings page changes it. Printers and the Facebook location are left to the settings pages (they need a test run).
 - A change does what saving the page does (e.g. new request budgets take effect at once) and shows up in the timeline
   with the changed keys.
 

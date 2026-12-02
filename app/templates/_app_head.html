@@ -13,7 +13,8 @@
 <meta name="theme-color" content="#171c26" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="/static/icons/icon.svg?v=4" type="image/svg+xml">
 <link rel="icon" href="/static/icons/icon-192.png?v=4" sizes="192x192" type="image/png">
-<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png?v=4">
+{# the icon iOS puts on the home screen: on another public host it comes from the address for Telegram (touch_icon) #}
+<link rel="apple-touch-icon" href="{{ touch_icon(request) }}">
 {# Opened from a Telegram button (a Mini App, telegram.open_button): tell Telegram the page is there (it hides its
    placeholder) and take the full height. The bridge Telegram's app injects; nothing is loaded from telegram.org. #}
 <script>if (window.TelegramWebviewProxy) for (const e of ['web_app_ready', 'web_app_expand']) try { TelegramWebviewProxy.postEvent(e) } catch (_) {}</script>

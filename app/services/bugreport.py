@@ -383,7 +383,7 @@ def known_hosts() -> list[str]:
     from app.services.ha_auth import ha_url
 
     s = get_settings()
-    urls = [s.public_url, s.ha_url, s.novnc_url, ha_url()]
+    urls = [s.public_url, s.telegram_url, s.ha_url, s.novnc_url, ha_url()]
     hosts = []
     for u in urls:
         if not u:

@@ -8,7 +8,7 @@ from typing import Any
 
 import httpx
 
-from app.config import address_check, get_settings
+from app.config import address_check, get_settings, telegram_base
 from app.db import log_event
 from app.services import agent_events
 
@@ -37,9 +37,9 @@ def app_path(kind: str, url: str | None, ad_id: Any = None, conversation_id: Any
     """The page in this app for a notification/activity entry (relative path), None when only `url` fits
     (e.g. a calendar link). Hits/price drops: /hits?view=<id> opens the ad viewer (_ad_panel.html)."""
     url = url or ""
-    base = get_settings().public_url.rstrip("/")
-    if base and url.startswith(base):
-        return url[len(base):] or "/"
+    for base in (get_settings().public_url.rstrip("/"), telegram_base()):   # the dashboard's or Telegram's address
+        if base and url.startswith(base):
+            return url[len(base):] or "/"
     if _relative(url):                    # already a page here (e.g. "/settings/claude")
         return url
     if conversation_id:

@@ -421,8 +421,8 @@ async def tg_sold(request: Request, ad_id: str, kind: str = "sold", buyer: str |
 
 def tg_link(url: str) -> str:
     """The Mini App page for a link to an app page (a Telegram button opens that instead of the dashboard)."""
-    from app.config import get_settings
-    base = (get_settings().public_url or "").rstrip("/")
+    from app.config import for_telegram, telegram_base
+    url, base = for_telegram(url), telegram_base()
     if not base or not url.startswith(base):
         return url
     from app.tg_bridge import tg_path
@@ -445,8 +445,8 @@ def _notes(conv: Conversation, drafts: list[Draft]) -> list[str]:
 
 def menu_url() -> str | None:
     """The Mini App's address for the bot's menu button: only an https public URL (Telegram opens nothing else)."""
-    from app.config import get_settings
-    base = (get_settings().public_url or "").rstrip("/")
+    from app.config import telegram_base
+    base = telegram_base()                   # Settings → Web address → Address for Telegram, else the dashboard's
     return base + "/tg" if base.startswith("https://") else None
 
 

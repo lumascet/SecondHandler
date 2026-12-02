@@ -1,7 +1,6 @@
 {
  "Web address": "Web-Adresse",
  "Address of this dashboard": "Adresse dieses Dashboards",
- "Links in Telegram and Home Assistant notifications open this address, e.g. https://willhaben.example.com. Empty: PUBLIC_URL from .env ({url}).": "Links in Telegram- und Home-Assistant-Benachrichtigungen öffnen diese Adresse, z. B. https://willhaben.example.com. Leer: PUBLIC_URL aus .env ({url}).",
  "{url} only works on this computer – a phone cannot open it, so notifications open the ad on its site (willhaben, eBay, …).": "{url} funktioniert nur auf diesem Rechner – ein Handy kann die Adresse nicht öffnen, deshalb öffnen Benachrichtigungen die Anzeige auf ihrer Seite (willhaben, eBay, …).",
  "Links open {url}. Telegram buttons need an https:// address; until then they open the ad on its site.": "Links öffnen {url}. Telegram-Buttons brauchen eine https://-Adresse; bis dahin öffnen sie die Anzeige auf ihrer Seite.",
  "Links in notifications open {url}.": "Links in Benachrichtigungen öffnen {url}.",
@@ -9,5 +8,11 @@
  "Notification links open this dashboard only with a web address that your phone can reach – until then they open the ad on its site.": "Links in Benachrichtigungen öffnen dieses Dashboard nur mit einer Web-Adresse, die dein Handy erreicht – bis dahin öffnen sie die Anzeige auf ihrer Seite.",
  "Enter the address with http:// or https://, e.g. https://willhaben.example.com": "Gib die Adresse mit http:// oder https:// ein, z. B. https://willhaben.example.com",
  "Web address saved": "Web-Adresse gespeichert",
- "Web address reset to PUBLIC_URL from .env": "Web-Adresse auf PUBLIC_URL aus .env zurückgesetzt"
+ "Web address reset to PUBLIC_URL from .env": "Web-Adresse auf PUBLIC_URL aus .env zurückgesetzt",
+ "Links in notifications and in the browser open this address, e.g. https://willhaben.example.com. Empty: PUBLIC_URL from .env ({url}).": "Links in Benachrichtigungen und im Browser öffnen diese Adresse, z. B. https://willhaben.example.com. Leer: PUBLIC_URL aus .env ({url}).",
+ "Address for Telegram": "Adresse für Telegram",
+ "Telegram's buttons, the bot's menu button and the Mini App open this address, and the home-screen icon comes from it. Telegram's browser cannot show a client certificate: if the dashboard's address asks for one (mTLS), enter a second address without it, e.g. https://tg.willhaben.example.com. Empty: TELEGRAM_URL from .env, else the dashboard's address.": "Die Buttons in Telegram, der Menü-Button des Bots und die Mini App öffnen diese Adresse, und das Icon für den Home-Bildschirm kommt von dort. Der Browser in Telegram kann kein Client-Zertifikat vorzeigen: Verlangt die Adresse des Dashboards eines (mTLS), trag hier eine zweite Adresse ohne Zertifikat ein, z. B. https://tg.willhaben.example.com. Leer: TELEGRAM_URL aus .env, sonst die Adresse des Dashboards.",
+ "Telegram buttons, the menu button and the Mini App open {url}.": "Telegram-Buttons, der Menü-Button und die Mini App öffnen {url}.",
+ "{url} is not an https:// address: Telegram buttons open the ad on its site until it is.": "{url} ist keine https://-Adresse: Telegram-Buttons öffnen die Anzeige auf ihrer Seite, bis sie es ist.",
+ "Telegram, Mini App, menu button, client certificate, mTLS, TELEGRAM_URL, home-screen icon": "Telegram, Mini App, Menü-Button, Client-Zertifikat, mTLS, TELEGRAM_URL, Home-Bildschirm-Icon"
 }

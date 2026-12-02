@@ -19,6 +19,7 @@ os.environ.update({
     "CLAUDE_CODE_OAUTH_TOKEN": "",
     "DASHBOARD_PASSWORD": "",
     "PUBLIC_URL": "",
+    "TELEGRAM_URL": "",
     "CLAUDE_BIN": "/nonexistent/claude",   # a test that forgot its fake backend fails at once, never a billed prompt
     "LLM_BACKEND": "claude_cli",
 })

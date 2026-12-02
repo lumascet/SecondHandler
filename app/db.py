@@ -755,13 +755,17 @@ def session() -> Session:
 
 
 SETTING_PUBLIC_URL = "public_url"   # Settings → Web address; wins over PUBLIC_URL in .env
+SETTING_TELEGRAM_URL = "telegram_url"   # ... its address for Telegram; wins over TELEGRAM_URL in .env
 
 
 def apply_public_url() -> str:
-    """Put the stored web address into the cached settings, so every get_settings().public_url sees it (at startup
-    and after saving); without one, PUBLIC_URL from .env (or the default) applies again."""
+    """Put the stored web addresses into the cached settings, so every get_settings().public_url / .telegram_url sees
+    them (at startup and after saving); without one, PUBLIC_URL / TELEGRAM_URL from .env (or the default) applies
+    again. Returns the dashboard's address."""
     s = get_settings()
-    s.public_url = get_setting(SETTING_PUBLIC_URL).strip() or type(s)().public_url
+    env = type(s)()
+    s.public_url = get_setting(SETTING_PUBLIC_URL).strip() or env.public_url
+    s.telegram_url = get_setting(SETTING_TELEGRAM_URL).strip() or env.telegram_url
     return s.public_url
 
 

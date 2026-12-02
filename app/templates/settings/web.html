@@ -1,12 +1,19 @@
-{# Settings → Web address: where links in notifications and messages point. Stored here, it wins over PUBLIC_URL in .env
-   (db.apply_public_url); web = main._web_address(). #}
+{# Settings → Web address: where links in notifications and messages point, and the address Telegram opens (one
+   without a client certificate). Stored here, they win over PUBLIC_URL / TELEGRAM_URL in .env (db.apply_public_url);
+   web = main._web_address(). #}
 <form method="post" action="/settings/web" class="flex flex-col gap-3.5 rounded-box border border-base-300 bg-base-100 px-5 py-4">
   <label id="s-web-url" class="flex min-w-0 flex-col gap-1.5"><span class="text-[12.5px] text-muted">{{ _("Address of this dashboard") }}</span>
     <input name="public_url" type="url" value="{{ web.stored }}" placeholder="{{ web.env }}" autocomplete="off" spellcheck="false" class="input w-full min-w-0 bg-base-200">
-    <small class="text-[12.5px] text-muted">{{ _("Links in Telegram and Home Assistant notifications open this address, e.g. https://willhaben.example.com. Empty: PUBLIC_URL from .env ({url}).", url=web.env) }}</small></label>
+    <small class="text-[12.5px] text-muted">{{ _("Links in notifications and in the browser open this address, e.g. https://willhaben.example.com. Empty: PUBLIC_URL from .env ({url}).", url=web.env) }}</small></label>
   <p class="text-[13px] {{ 'text-success' if web.https else 'text-warning' }}">
     {% if not web.reachable %}{{ _("{url} only works on this computer – a phone cannot open it, so notifications open the ad on its site (willhaben, eBay, …).", url=web.url) }}
-    {% elif not web.https %}{{ _("Links open {url}. Telegram buttons need an https:// address; until then they open the ad on its site.", url=web.url) }}
+    {% elif not web.https and not web.tg_own %}{{ _("Links open {url}. Telegram buttons need an https:// address; until then they open the ad on its site.", url=web.url) }}
     {% else %}{{ _("Links in notifications open {url}.", url=web.url) }}{% endif %}</p>
+  <label id="s-web-tg" class="flex min-w-0 flex-col gap-1.5"><span class="text-[12.5px] text-muted">{{ _("Address for Telegram") }}</span>
+    <input name="telegram_url" type="url" value="{{ web.tg_stored }}" placeholder="{{ web.tg_env or web.url }}" autocomplete="off" spellcheck="false" class="input w-full min-w-0 bg-base-200">
+    <small class="text-[12.5px] text-muted">{{ _("Telegram's buttons, the bot's menu button and the Mini App open this address, and the home-screen icon comes from it. Telegram's browser cannot show a client certificate: if the dashboard's address asks for one (mTLS), enter a second address without it, e.g. https://tg.willhaben.example.com. Empty: TELEGRAM_URL from .env, else the dashboard's address.") }}</small></label>
+  {% if web.tg_own %}<p class="text-[13px] {{ 'text-success' if web.tg_https else 'text-warning' }}">
+    {% if web.tg_https %}{{ _("Telegram buttons, the menu button and the Mini App open {url}.", url=web.tg) }}
+    {% else %}{{ _("{url} is not an https:// address: Telegram buttons open the ad on its site until it is.", url=web.tg) }}{% endif %}</p>{% endif %}
   <div><button class="btn btn-primary">{{ _("Save") }}</button></div>
 </form>

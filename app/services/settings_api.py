@@ -3,8 +3,8 @@ with their type and limits, and the apply logic behind PATCH /api/settings.
 
 The registry is an allowlist: a key that is not in it does not exist for the API (tokens, passwords, secrets, OAuth
 data, cookies, the carrier logins, the payment card, internal bookkeeping such as `ui_lang_seen` or `reply_style_meta`
-and anything from .env stay out of reach, readable or writable). The web address (`public_url`) stays out too: without
-a dashboard password it decides which requests need a login (auth.login_needed) and where the Telegram button opens
+and anything from .env stay out of reach, readable or writable). The web addresses (`public_url`, `telegram_url`) stay out too: without
+a dashboard password they decide which requests need a login (auth.login_needed) and where the Telegram button opens
 the Mini App. Keys are the names the settings are stored under.
 
 The rules are the settings pages': every value is checked against the range the page clamps to (the API refuses what

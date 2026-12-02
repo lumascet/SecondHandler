@@ -88,6 +88,9 @@ class Settings(BaseSettings):
 
     # --- web app ---
     public_url: str = "http://localhost:8000"
+    # A second address for Telegram's buttons, the bot's menu button and the Mini App: one Telegram's in-app browser
+    # opens without a client certificate, when the dashboard's address asks for one (mTLS). Empty: public_url.
+    telegram_url: str = ""
     # Optional HTTP Basic auth for dashboard + API (recommended: the app can send messages for you).
     dashboard_user: str = "admin"
     dashboard_password: str | None = None
@@ -138,3 +141,20 @@ def get_settings() -> Settings:
     for d in (s.captures_dir, s.uploads_dir):
         d.mkdir(parents=True, exist_ok=True)
     return s
+
+
+def telegram_base() -> str:
+    """Where Telegram's buttons, the bot's menu button and the Mini App point (Settings → Web address → Address for
+    Telegram, TELEGRAM_URL): an address Telegram's browser opens without a client certificate. Without one, the
+    dashboard's address (public_url)."""
+    s = get_settings()
+    return (s.telegram_url or s.public_url or "").strip().rstrip("/")
+
+
+def for_telegram(url: str) -> str:
+    """A link to a dashboard page (the dashboard's address + path) as Telegram opens it: at the address for Telegram.
+    Other links stay as they are."""
+    base, tg = (get_settings().public_url or "").strip().rstrip("/"), telegram_base()
+    if base and tg != base and (url == base or url.startswith(base + "/")):
+        return tg + url[len(base):]
+    return url

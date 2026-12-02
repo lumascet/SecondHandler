@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import ipaddress
 import json
 import logging
 import re
@@ -26,10 +27,10 @@ from starlette.middleware.base import BaseHTTPMiddleware
 
 from app import AUTHOR, __version__, auth, i18n, scheduler
 from app.i18n import t
-from app.config import address_check, get_settings
+from app.config import address_check, get_settings, telegram_base
 from app.db import platform_per_hour as _platform_per_hour  # noqa: E402,I001  (willhaben's budget: own or all platforms')
 from app.db import (
-    SETTING_PUBLIC_URL, AdBatch, AdDraft, Conversation, Draft, EventLog, Hit, MyAd, Purchase, SearchAgent, SimChat, apply_public_url,
+    SETTING_PUBLIC_URL, SETTING_TELEGRAM_URL, AdBatch, AdDraft, Conversation, Draft, EventLog, Hit, MyAd, Purchase, SearchAgent, SimChat, apply_public_url,
     current_ad, get_setting, init_db, recent_events, requests_per_hour, session, set_setting, utcnow,
 )
 from app.llm import usage as llm_usage
@@ -291,6 +292,29 @@ from app.services.price_gauge import gauge as _price_gauge  # noqa: E402
 from app.services.deals import level_label as _level_label  # noqa: E402
 
 templates.env.globals.update(price_gauge=_price_gauge, deal_level_label=_level_label)
+
+TOUCH_ICON = "/static/icons/apple-touch-icon.png?v=4"
+
+
+def _touch_icon(request: Any = None) -> str:
+    """The home-screen icon (apple-touch-icon). iOS fetches it in a process of its own, without the client certificate
+    a host behind mTLS asks for: that fetch fails and the home screen shows a letter. A page opened on another public
+    host takes the icon from the address for Telegram (Settings → Web address), which works without a certificate –
+    from the dashboard's address when there is none. That address itself, home-network addresses (an IP, localhost,
+    *.local) and a setup without a public address keep the relative link."""
+    base = telegram_base()
+    pub = auth.public_host(base)
+    host = (request.url.hostname or "").lower() if isinstance(request, Request) else ""
+    if not pub or not host or host == pub or host == "localhost" or host.endswith(".local"):
+        return TOUCH_ICON
+    try:
+        ipaddress.ip_address(host)
+        return TOUCH_ICON
+    except ValueError:
+        return base + TOUCH_ICON
+
+
+templates.env.globals.update(touch_icon=_touch_icon)
 from app.services import kleinanzeigen_price as _kleinanzeigen_price  # noqa: E402
 templates.env.globals.update(ka_shipping_hint=_kleinanzeigen_price.shipping_hint)
 templates.env.globals.update(geizhals_levels=search_agents_svc.level_choices)
@@ -4012,18 +4036,32 @@ def _timeline_section() -> dict[str, Any]:
 
 
 def _web_address() -> dict[str, Any]:
-    """Settings → Web address: the address links open, what is stored here and what .env says."""
-    url = get_settings().public_url
-    return {"url": url, "stored": get_setting(SETTING_PUBLIC_URL).strip(), "env": type(get_settings())().public_url,
-            **address_check(url)}
+    """Settings → Web address: the address links open, the one Telegram opens (tg: the dashboard's when none is set),
+    what is stored here and what .env says."""
+    s = get_settings()
+    env = type(s)()
+    url, tg = s.public_url, telegram_base()
+    return {"url": url, "stored": get_setting(SETTING_PUBLIC_URL).strip(), "env": env.public_url, **address_check(url),
+            "tg": tg, "tg_stored": get_setting(SETTING_TELEGRAM_URL).strip(), "tg_env": env.telegram_url,
+            "tg_own": bool(s.telegram_url), "tg_https": address_check(tg)["https"]}
+
+
+_WEB_ADDRESS = re.compile(r"https?://[^\s/?#]+(/[^\s?#]*)?")
 
 
 @app.post("/settings/web")
-async def settings_web(public_url: str = Form("")):
+async def settings_web(request: Request, public_url: str = Form("")):
+    """Both addresses of Settings → Web address. A form without the Telegram field (an older page, a script) leaves the
+    stored one alone; an empty one clears it (read from the form itself: FastAPI takes an empty optional field for a
+    missing one)."""
     url = public_url.strip().rstrip("/")
-    if url and not re.fullmatch(r"https?://[^\s/?#]+(/[^\s?#]*)?", url):
+    raw = (await request.form()).get("telegram_url")
+    tg = str(raw).strip().rstrip("/") if raw is not None else None
+    if any(v and not _WEB_ADDRESS.fullmatch(v) for v in (url, tg)):
         return back(f"/settings/web?msg={quote(t('Enter the address with http:// or https://, e.g. https://willhaben.example.com'), safe='')}")
     set_setting(SETTING_PUBLIC_URL, url)
+    if tg is not None:
+        set_setting(SETTING_TELEGRAM_URL, tg)
     apply_public_url()
     if telegram.active():          # an https address: the bot's menu button and its buttons open the Mini App now
         task = asyncio.create_task(telegram.menu_button())

@@ -234,7 +234,9 @@ def build(sites: Iterable[Any], t: Callable[..., str] = _t) -> list[Group]:
                         Item("s-tl-delete-requests", t("Delete all stored requests")),
                         Item("s-tl-export", t("Export as test fixtures"), t("download ZIP, redacted"))))
     web = Section("web", t("Web address"), t("The address of this dashboard, used by links in notifications and messages."),
-                  (Item("s-web-url", t("Address of this dashboard"), t("public URL, PUBLIC_URL, https, links in notifications, phone")),),
+                  (Item("s-web-url", t("Address of this dashboard"), t("public URL, PUBLIC_URL, https, links in notifications, phone")),
+                   Item("s-web-tg", t("Address for Telegram"),
+                        t("Telegram, Mini App, menu button, client certificate, mTLS, TELEGRAM_URL, home-screen icon"))),
                   t("Web address: only this computer can open it, so notification links open the ad on its site."))
     language = Section("language", t("Language & appearance"), t("Language of the dashboard and notifications; light or dark theme."),
                        (Item("s-lang", t("Interface"), t("language, German, English, Deutsch")),

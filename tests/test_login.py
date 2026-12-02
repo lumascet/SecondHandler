@@ -1,4 +1,5 @@
 import base64
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -86,6 +87,31 @@ def test_the_home_screen_app_gets_its_manifest_and_icons_before_any_login(pw):
             assert 'name="apple-mobile-web-app-title" content="SecondHandler"' in html
             assert 'name="apple-mobile-web-app-capable" content="yes"' in html and "viewport-fit=cover" in html
             assert 'rel="apple-touch-icon"' in html
+
+
+def test_on_another_public_host_the_home_screen_icon_comes_from_the_telegram_address(pw, monkeypatch):
+    """iOS fetches the home-screen icon without the client certificate an mTLS host asks for: a page opened on another
+    public host links the icon at the address for Telegram (no certificate there), or at the dashboard's address
+    without one; that address itself, home-network addresses and a setup without a public address keep the relative
+    link."""
+    icon = "/static/icons/apple-touch-icon.png?v=4"
+
+    def link(c, url):
+        return re.search(r'<link rel="apple-touch-icon" href="([^"]+)">', c.get(url).text)[1]
+
+    with TestClient(app) as c:
+        monkeypatch.setattr(get_settings(), "public_url", "https://agent.example")
+        monkeypatch.setattr(get_settings(), "telegram_url", "https://tg.agent.example/")
+        assert link(c, "https://agent.example/login") == "https://tg.agent.example" + icon
+        for url in ("https://tg.agent.example/login", "http://10.0.0.8:8010/login", "http://localhost:8000/login",
+                    "http://box.local/login"):
+            assert link(c, url) == icon, url
+        assert c.get("https://tg.agent.example" + icon).status_code == 200          # public, before any login
+        monkeypatch.setattr(get_settings(), "telegram_url", "")                        # none: the dashboard's address
+        monkeypatch.setattr(get_settings(), "public_url", "https://tg.agent.example")
+        assert link(c, "https://agent.example/login") == "https://tg.agent.example" + icon
+        monkeypatch.setattr(get_settings(), "public_url", "http://localhost:8000")
+        assert link(c, "https://agent.example/login") == icon
 
 
 def _launch(token, user_id, at, **extra):

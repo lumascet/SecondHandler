@@ -40,7 +40,7 @@ from typing import Any
 import httpx
 from sqlmodel import col, delete, select
 
-from app.config import address_check, get_settings
+from app.config import address_check, for_telegram, get_settings, telegram_base
 from app.db import (
     Conversation, Draft, Hit, MyAd, TelegramAction, TelegramMessage, current_ad, get_setting, session, set_setting, utcnow,
 )
@@ -267,7 +267,7 @@ def open_button(text: str, url: str) -> dict[str, Any]:
     """A button that opens `url`. A page of the dashboard opens as a Mini App: in Telegram, full height, without a
     browser, logged in with Telegram's signed launch data (/login/telegram). Other links (willhaben, eBay) and any
     link in a group chat (Mini App buttons work in private chats only) stay ordinary links."""
-    base = get_settings().public_url.rstrip("/")
+    url, base = for_telegram(url), telegram_base()       # dashboard links open at the address for Telegram
     mine = base.startswith("https://") and (url == base or url.startswith(base + "/"))
     if mine and (chat_id() or 0) > 0:                 # in Telegram: the Mini App's page (app/tg_web.py)
         from app.tg_web import tg_link
@@ -316,7 +316,7 @@ def keyboard(kind: str, data: dict[str, Any], actions: list[dict[str, Any]], url
         if get_setting("purchase_enabled") == "1" and ":" not in str(ref):   # purchase orders: willhaben only
             # the buy dialog with the dashboard's choices (way to buy, wish price, maximum, time, questions) in the
             # Mini App; without an https address there is no page to open: one tap starts with the defaults
-            base = get_settings().public_url.rstrip("/")
+            base = telegram_base()
             if address_check(base)["https"]:
                 buttons.append(open_button("🛒 " + t("Start purchase order"), f"{base}/purchases/new/{ad_id}"))
             else:

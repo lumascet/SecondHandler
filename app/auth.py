@@ -40,10 +40,10 @@ def enabled() -> bool:
     return bool(get_settings().dashboard_password)
 
 
-def public_host() -> str | None:
-    """The host of the configured web address (Settings → Web address, PUBLIC_URL) when it is one from outside the
-    home network; None for localhost or a private address."""
-    host = (urlsplit(get_settings().public_url or "").hostname or "").lower()
+def public_host(url: str | None = None) -> str | None:
+    """The host of a web address (default: the dashboard's, Settings → Web address, PUBLIC_URL) when it is one from
+    outside the home network; None for localhost or a private address."""
+    host = (urlsplit((get_settings().public_url if url is None else url) or "").hostname or "").lower()
     if not host or host == "localhost" or host.endswith(".local"):
         return None
     try:
@@ -53,6 +53,12 @@ def public_host() -> str | None:
     return None if ip.is_private or ip.is_loopback else host
 
 
+def public_hosts() -> set[str]:
+    """The public hosts of both web addresses: the dashboard's and the one for Telegram (Settings → Web address)."""
+    s = get_settings()
+    return {h for h in (public_host(s.public_url), public_host(s.telegram_url)) if h}
+
+
 def login_needed(headers: Any) -> bool:
     """Does this request need a login? Always with a password. Without one the dashboard stays open in the home
     network, but a request that came in over the public web address needs the login of the linked Telegram account
@@ -60,11 +66,11 @@ def login_needed(headers: Any) -> bool:
     X-Forwarded-Host both count: the proxy routes by the host, a client cannot change that one."""
     if enabled():
         return True
-    pub = public_host()
-    if not pub:
+    pubs = public_hosts()          # the dashboard's address and the one for Telegram
+    if not pubs:
         return False
     hosts = [headers.get("host") or "", *(headers.get("x-forwarded-host") or "").split(",")]
-    return any(h.strip().lower().rsplit(":", 1)[0] == pub for h in hosts if h.strip())
+    return any(h.strip().lower().rsplit(":", 1)[0] in pubs for h in hosts if h.strip())
 
 
 def _secret() -> bytes:
