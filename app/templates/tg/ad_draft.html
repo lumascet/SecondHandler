@@ -22,7 +22,13 @@
 
   {% if d.image_paths %}
   <div style="display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 6px; margin-top: 12px; border-radius: 12px" data-photos>
-    {% for p in d.image_paths %}<img src="/ad-drafts/{{ d.id }}/image/{{ loop.index0 }}" alt="" loading="lazy" style="flex: 0 0 80%; height: 220px; object-fit: cover; border-radius: 12px; scroll-snap-align: center; background: rgba(118,118,128,.2)">{% endfor %}
+    {# the first photo is the main image; another becomes it with its button (until published) #}
+    {% set can_pick = not d.publishing and d.status != 'published' %}
+    {% for p in d.image_paths %}<div style="flex: 0 0 80%; scroll-snap-align: center; display: flex; flex-direction: column; gap: 4px">
+      <img src="/ad-drafts/{{ d.id }}/image/{{ loop.index0 }}?f={{ p.rsplit('/', 1)[-1] }}" alt="" loading="lazy" style="height: 220px; object-fit: cover; border-radius: 12px; background: rgba(118,118,128,.2)">
+      {% if loop.first and d.image_paths|length > 1 %}<span class="sub" style="text-align: center" data-main-photo>★ {{ _("Main image") }}</span>
+      {% elif not loop.first and can_pick %}<form method="post" action="/new-ad/{{ d.id }}/photos/{{ loop.index0 }}/main" style="margin: 0; text-align: center"><button class="chip" data-pick-main>★ {{ _("Make this the main image") }}</button></form>{% endif %}
+    </div>{% endfor %}
   </div>
   <a class="sub" href="/ad-drafts/{{ d.id }}/photos.zip" hx-boost="false" style="display: block; margin: 6px 4px 0; color: var(--link)">{{ _("Photos (.zip)") }}</a>
   {% endif %}

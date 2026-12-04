@@ -106,6 +106,21 @@ def claude_parcel(raw: Any, title: str | None) -> dict[str, Any] | None:
     return clean_parcel({**raw, "contents": (title or "")[:60], "source": "claude"})
 
 
+def set_main_photo(draft_id: int, idx: int) -> AdDraft | None:
+    """Photo `idx` becomes the first, the ad's main image (willhaben and the other sites show the first one); the
+    others keep their order. None when there is no such photo, or the draft is published or being published."""
+    with session() as db:
+        d = db.get(AdDraft, draft_id)
+        if d is None or d.publishing or d.status == "published" or not 0 <= idx < len(d.image_paths or []):
+            return None
+        paths = list(d.image_paths)
+        d.image_paths = [paths[idx]] + paths[:idx] + paths[idx + 1:]
+        db.add(d)
+        db.commit()
+        db.refresh(d)
+        return d
+
+
 def save_images(draft_id: int, files: list[tuple[str, bytes]]) -> list[str]:
     folder = get_settings().uploads_dir / str(draft_id)
     folder.mkdir(parents=True, exist_ok=True)

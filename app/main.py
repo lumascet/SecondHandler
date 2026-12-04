@@ -3069,6 +3069,14 @@ async def api_wh_categories(q: str = "", limit: int = 200):
     return {"results": insert.search_categories(form.get("categoryTree") or {}, q, limit=max(1, min(limit, 500)))}
 
 
+@app.post("/new-ad/{draft_id:int}/photos/{idx:int}/main")
+async def ad_draft_main_photo(request: Request, draft_id: int, idx: int):
+    """A photo becomes the main image (the first one the sites show)."""
+    if ad_creator.set_main_photo(draft_id, idx) is None:
+        return back(f"/new-ad/{draft_id}?msg={quote(t('The main image can no longer be changed'), safe='')}")
+    return back(f"/new-ad/{draft_id}#draft-aside")
+
+
 @app.get("/ad-drafts/{draft_id}/image/{idx}")
 async def ad_draft_image(draft_id: int, idx: int):
     with session() as db:

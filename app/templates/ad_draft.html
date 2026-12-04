@@ -148,8 +148,16 @@
   <aside id="draft-aside" class="flex min-w-0 flex-col gap-4">
     {% if d.image_paths %}
     <section class="overflow-hidden rounded-box border border-base-300 bg-base-100">
-      {{ ui.thumb('/ad-drafts/' ~ d.id ~ '/image/0', 'aspect-[4/3] w-full', 'rounded-none') }}
-      {% if d.image_paths|length > 1 %}<div class="grid grid-cols-4 gap-1 p-1.5">{% for p in d.image_paths[1:] %}{{ ui.thumb('/ad-drafts/' ~ d.id ~ '/image/' ~ loop.index, 'aspect-square w-full', 'rounded-md') }}{% endfor %}</div>{% endif %}
+      {# the first photo is the ad's main image; a click on another makes it the main one (until published). The file
+         name rides along in the address: after a swap the same position shows another photo #}
+      {% set can_pick = not d.publishing and d.status != 'published' %}
+      <div class="relative">{{ ui.thumb('/ad-drafts/' ~ d.id ~ '/image/0?f=' ~ d.image_paths[0].rsplit('/', 1)[-1], 'aspect-[4/3] w-full', 'rounded-none') }}
+        {% if d.image_paths|length > 1 %}<span class="absolute top-2 left-2 rounded-md bg-black/60 px-1.5 py-0.5 text-[11.5px] font-semibold text-white" data-main-photo>★ {{ _("Main image") }}</span>{% endif %}</div>
+      {% if d.image_paths|length > 1 %}<div class="grid grid-cols-4 gap-1 p-1.5">{% for p in d.image_paths[1:] %}
+        {% if can_pick %}<form method="post" action="/new-ad/{{ d.id }}/photos/{{ loop.index }}/main" class="contents"><button class="group relative block w-full cursor-pointer" title="{{ _('Make this the main image') }}" data-pick-main>{{ ui.thumb('/ad-drafts/' ~ d.id ~ '/image/' ~ loop.index ~ '?f=' ~ p.rsplit('/', 1)[-1], 'aspect-square w-full', 'rounded-md') }}<span class="absolute inset-x-0 bottom-0 hidden rounded-b-md bg-black/60 py-0.5 text-center text-[10.5px] font-semibold text-white group-hover:block group-focus-visible:block">★ {{ _("Main image") }}</span></button></form>
+        {% else %}{{ ui.thumb('/ad-drafts/' ~ d.id ~ '/image/' ~ loop.index ~ '?f=' ~ p.rsplit('/', 1)[-1], 'aspect-square w-full', 'rounded-md') }}{% endif %}
+      {% endfor %}</div>
+      {% if can_pick %}<p class="px-3 text-[12px] text-muted">{{ _("Tap a photo to make it the main image.") }}</p>{% endif %}{% endif %}
       <div class="flex flex-wrap items-center justify-between gap-2 px-3 pt-1.5 pb-2.5 text-[12.5px] text-muted"><span>{{ _("{n} photos", n=d.image_paths|length) }}</span><a href="/ad-drafts/{{ d.id }}/photos.zip" class="text-primary hover:underline">{{ _("Photos (.zip)") }}</a></div></section>
     {% endif %}
     <section class="flex flex-col gap-2.5 rounded-box border border-base-300 bg-base-100 px-4 py-3.5">

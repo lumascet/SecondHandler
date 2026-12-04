@@ -133,3 +133,24 @@ def test_the_batch_bar_keeps_its_tick_on_every_draft_of_the_batch(client, monkey
     assert _ticked_box(client.get(f"/new-ad/batch/{b.id}").text)                  # a refresh of the page keeps it
     assert f'hx-post="/new-ad/batch/{b.id}/also"' in client.get(f"/new-ad/batch/{b.id}").text
     assert client.post(f"/new-ad/batch/{b.id + 999}/also", data={}).status_code == 404
+
+
+def test_a_photo_becomes_the_main_image(client, tmp_path):  # noqa: F811
+    """The first photo is the main image (the sites show it first); a click on another moves it to the front, the
+    others keep their order; not once the draft is published."""
+    paths = []
+    for n in ("a", "b", "c"):
+        p = tmp_path / f"{n}.jpg"
+        p.write_bytes(b"\xff\xd8\xff" + n.encode())
+        paths.append(str(p))
+    d = _draft(image_paths=paths)
+    page = client.get(f"/new-ad/{d.id}").text
+    assert f'action="/new-ad/{d.id}/photos/2/main"' in page and "data-main-photo" in page and "?f=a.jpg" in page
+    r = client.post(f"/new-ad/{d.id}/photos/2/main", follow_redirects=False)
+    assert r.status_code == 303 and [p.rsplit("/", 1)[1] for p in _get(d.id).image_paths] == ["c.jpg", "a.jpg", "b.jpg"]
+    assert client.get(f"/ad-drafts/{d.id}/image/0").content == b"\xff\xd8\xffc"
+    assert 'action="/new-ad/{}/photos/1/main"'.format(d.id) in client.get(f"/tg/new-ad/{d.id}").text
+    ad_creator.update_draft(d.id, status="published")
+    r = client.post(f"/new-ad/{d.id}/photos/1/main", follow_redirects=False)
+    assert "msg=" in r.headers["location"] and _get(d.id).image_paths[0].endswith("c.jpg")
+    assert "data-pick-main" not in client.get(f"/new-ad/{d.id}").text

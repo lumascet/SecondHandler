@@ -46,5 +46,9 @@
  "Publish on {sites}": "Auf {sites} veröffentlichen",
  "Always: the other sites get a copy of the willhaben ad": "Immer: die anderen Seiten bekommen eine Kopie der willhaben-Anzeige",
  "The other sites get the same text and photos right after willhaben; Claude picks their category. Kleinanzeigen has a price of its own (below); Vinted takes willhaben's.": "Die anderen Seiten bekommen gleich nach willhaben denselben Text und dieselben Fotos; Claude wählt dort die Kategorie. Kleinanzeigen hat einen eigenen Preis (unten), Vinted übernimmt den von willhaben.",
- "„{title}“ on Vinted": "„{title}“ auf Vinted"
+ "„{title}“ on Vinted": "„{title}“ auf Vinted",
+ "Main image": "Hauptbild",
+ "Make this the main image": "Als Hauptbild verwenden",
+ "Tap a photo to make it the main image.": "Tippe auf ein Foto, um es zum Hauptbild zu machen.",
+ "The main image can no longer be changed": "Das Hauptbild kann nicht mehr geändert werden"
 }
