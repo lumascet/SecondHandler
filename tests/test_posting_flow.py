@@ -209,30 +209,36 @@ def test_a_draft_needing_a_required_value_is_left_for_review(client, monkeypatch
 
 
 def test_new_ad_form_stores_the_choices_and_offers_them(client, monkeypatch):  # noqa: F811
+    """The start page asks only whether to publish as soon as Claude is done; where else the ad goes is asked on the
+    publish card ("Publish on"), which starts from the Settings default while the draft made no choice."""
     _kleinanzeigen(monkeypatch, available=True)
     set_setting("kleinanzeigen_post_default", "1")
     page = client.get("/new-ad").text
-    assert 'name="auto_publish" value="1"' in page and 'name="kleinanzeigen" value="1" checked' in page
+    assert 'name="auto_publish" value="1"' in page and 'name="kleinanzeigen"' not in page
     assert 'name="auto_publish" value="1" checked' not in page
-    _kleinanzeigen(monkeypatch, available=False)
-    assert 'name="kleinanzeigen"' not in client.get("/new-ad").text and 'name="auto_publish"' in client.get("/new-ad").text
 
-    client.post("/new-ad", data={"notes": "Stuhl", "auto_publish": "1", "kleinanzeigen": "1"}, follow_redirects=False)
+    client.post("/new-ad", data={"notes": "Stuhl", "auto_publish": "1"}, follow_redirects=False)
     wait_jobs()
     with dbmod.session() as db:
         d = db.exec(select(dbmod.AdDraft).order_by(dbmod.AdDraft.id.desc())).first()
     # not logged in to willhaben here: the auto-publish is not done, and the draft says why
-    assert d.also == {"kleinanzeigen": True, "auto_publish": False, "auto_publish_skipped": "willhaben_not_logged_in"}
+    assert d.also == {"auto_publish": False, "auto_publish_skipped": "willhaben_not_logged_in"}
     client.post("/new-ad", data={"notes": "Tisch"}, follow_redirects=False)
     wait_jobs()
     with dbmod.session() as db:
         d = db.exec(select(dbmod.AdDraft).order_by(dbmod.AdDraft.id.desc())).first()
-    assert d.also == {"kleinanzeigen": False, "auto_publish": False}
+    assert d.also == {"auto_publish": False}                    # no choice made: the card starts from the setting
+    client.post("/new-ad", data={"notes": "Bank", "kleinanzeigen": "1"}, follow_redirects=False)   # an older form
+    wait_jobs()
+    with dbmod.session() as db:
+        d = db.exec(select(dbmod.AdDraft).order_by(dbmod.AdDraft.id.desc())).first()
+    assert d.also == {"auto_publish": False, "kleinanzeigen": True}
 
 
 def test_mini_app_shows_the_same_boxes(client, wh, monkeypatch):  # noqa: F811
     _kleinanzeigen(monkeypatch, available=True)
-    assert 'name="auto_publish"' in client.get("/tg/new-ad").text and 'name="kleinanzeigen"' in client.get("/tg/new-ad").text
+    start = client.get("/tg/new-ad").text
+    assert 'name="auto_publish"' in start and 'name="kleinanzeigen"' not in start        # asked when publishing
     d = _prepared_draft(client)
     assert 'name="kleinanzeigen"' in client.get(f"/tg/new-ad/{d.id}").text
     _kleinanzeigen(monkeypatch, available=False)

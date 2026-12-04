@@ -2852,8 +2852,9 @@ async def new_ad_create(notes: str = Form(""), photos: list[UploadFile] = File(d
     files = [(p.filename or "", await p.read()) for p in photos if p.filename]
     if not notes.strip() and not files:
         return back("/new-ad")
-    draft = ad_creator.enqueue_create(notes, files, also={"kleinanzeigen": _ticked(kleinanzeigen),
-                                                          "auto_publish": _ticked(auto_publish)})
+    # where else it goes is asked on the publish card ("Publish on"); a form that still sends the box keeps it
+    also = {"auto_publish": _ticked(auto_publish)} | ({"kleinanzeigen": _ticked(kleinanzeigen)} if kleinanzeigen else {})
+    draft = ad_creator.enqueue_create(notes, files, also=also)
     # a photo that could not be kept (another format, unreadable, too large) is said, not dropped silently
     if skipped := min(len(files), ad_creator.MAX_IMAGES) - len(draft.image_paths or []):
         msg = t("{n} photos could not be used (JPG, PNG, WebP, GIF or HEIC up to 15 MB)", n=skipped)
