@@ -512,7 +512,7 @@ def serve(port: int) -> None:
 
 
 # ------------------------------------------------------------------ screenshots
-EXTRA = {"hits-phone", "swipe-phone", "agent-drawer"}     # only when asked for (--only): release notes, not the README
+EXTRA = {"hits-phone", "swipe-phone", "agent-drawer", "tg-swipe"}     # only when asked for (--only): release notes, not the README
 SHOTS = {
     # name: (path, viewport, action)
     "dashboard": ("/", (1440, 900), None),
@@ -526,6 +526,7 @@ SHOTS = {
     "hits-phone": ("/hits", (390, 844), "cards"),          # release notes; not in the README
     "swipe-phone": ("/hits/swipe", (390, 844), "no-dock"),
     "agent-drawer": ("/agents", (1440, 900), "drawer"),     # an agent's settings: countries, shipping
+    "tg-swipe": ("/tg/hits/swipe", (390, 844), "tg"),       # the Mini App's swipe page
 }
 
 

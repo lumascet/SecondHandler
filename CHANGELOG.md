@@ -3,6 +3,58 @@
 What changed in each release of SecondHandler, newest first. The pictures are in `docs/releases/v<version>/`;
 every GitHub release takes its text from its section here.
 
+## [SecondHandler 0.5.10](https://github.com/lumascet/SecondHandler/releases/tag/v0.5.10)
+
+A release about selling from the phone and about search agents that need less of you: iPhone photos work everywhere,
+one choice publishes on willhaben, Kleinanzeigen and Vinted, Vinted gets your original photos, eBay can run through its
+official API, and an agent proposes a sharper instruction by itself.
+
+<p align="center"><img src="docs/releases/v0.5.10/tg-swipe.png" alt="The Telegram Mini App's swipe page with discard, super like and like" width="320"></p>
+
+### Selling
+
+- **iPhone photos (HEIC)** work for new ads, batches and an ad's edit page: they are turned into upright JPEGs. A photo
+  that still cannot be used is named instead of dropped silently.
+- **Publish on willhaben, Kleinanzeigen and Vinted in one choice** on the draft's publish card; the button names the
+  sites. The start page no longer asks; publishing as soon as Claude is done is a setting (Settings → My ads).
+- **Choose the main image** of a draft with a tap; on an ad's edit page new photos join the grid and are moved or made
+  the cover like the others.
+- **Photos on every site**: saving an ad's photos updates its Vinted copy too, in the same order. Vinted gets your
+  original photos instead of willhaben's compressed copies (about 100 KB), also with **Photos again** for ads already
+  listed there.
+- The Vinted line in My ads has **Sync**, and both copies are synced 10 minutes after a start (before, an hour – which a
+  day of updates never reached). A line Vinted hid itself says so.
+- Vinted uploads no longer fail on an expired login token ("HTTP 401 for catalogs").
+
+### Search agents
+
+- **eBay through its official API** with the keys of a free eBay developer app (Settings → eBay → Advanced): no bot
+  check. Without keys the web pages are read as before.
+- **An alarm for a silent site**: the watchdog's "Site searches" turns red when a site had no search through for a day.
+- **The agent learns by itself**: after every 15 new swipes Claude proposes a sharper instruction, pushed with "Apply
+  to agent".
+- **Super likes count**: a new hit like one you super-liked is marked "★ Like your super like" and pushed first; the
+  auto-buy field shows what your super likes cost.
+- **Swiping in the Telegram Mini App**, with a vibration per verdict.
+- **Sharper photos**: hits keep the ad's photo, not the site's small preview (willhaben, Vinted, Preisjäger, eBay).
+- A seller abroad shows with its flag; with "price incl. shipping" the push says so; the simulator knows countries and
+  shipping.
+
+### Product search
+
+- A search ranked in several batches gets one overall note again.
+
+### Fixes
+
+- **A renewed ad keeps PayLivery.** willhaben's "Neu veröffentlichen" gives the ad a new id and left PayLivery behind;
+  after a renewal the app now turns it on again as the old ad had it (parcel size, carrier).
+- A restart no longer starts the VPN server search it cut off.
+- "Refine with my swipes": Discard drops a proposal for good.
+
+### Upgrading
+
+- A new image library for HEIC photos comes with the image; new database columns are added by themselves.
+
 ## [SecondHandler 0.5.9](https://github.com/lumascet/SecondHandler/releases/tag/v0.5.9)
 
 A small release: an ad willhaben took offline by itself can be put online again, and the README is short enough to
