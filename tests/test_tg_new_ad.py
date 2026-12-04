@@ -31,6 +31,7 @@ def test_the_start_page_creates_a_draft_in_the_mini_app(client, monkeypatch):
     assert 'action="/new-ad"' in page and 'name="photos"' in page and "data-main-form=\"new-ad-form\"" in page
     assert 'action="/new-ad/batch"' in client.get("/tg/new-ad?mode=batch").text
     made = _draft()
+    made.image_paths = ["01.jpg"]                         # as the real one: its photo kept (no "skipped" note)
     monkeypatch.setattr(ad_creator, "enqueue_create", lambda notes, files, *a, **k: made)
     r = client.post("/new-ad", data={"notes": "Bohrschrauber"}, files={"photos": ("a.jpg", b"x", "image/jpeg")},
                     headers=TG, follow_redirects=False)

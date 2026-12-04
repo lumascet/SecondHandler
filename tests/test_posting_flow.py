@@ -43,7 +43,7 @@ def test_kleinanzeigen_box_on_the_publish_card_follows_login_and_setting(client,
     set_setting("kleinanzeigen_post_default", "0")
     page = client.get(f"/new-ad/{d.id}").text
     assert 'name="kleinanzeigen" value="1" checked' not in page and page.count('name="kleinanzeigen"') == 1
-    assert "Also post on Kleinanzeigen" in page and "Claude picks the category" in page
+    assert "Publish on" in page and "Claude picks their category" in page and "data-publish-on" in page
     set_setting("kleinanzeigen_post_default", "1")
     assert 'name="kleinanzeigen" value="1" checked' in client.get(f"/new-ad/{d.id}").text
     ad_creator.update_draft(d.id, also={"kleinanzeigen": False})     # the draft's own choice wins over the setting
@@ -330,3 +330,24 @@ def test_recalculate_keeps_the_typed_kleinanzeigen_price(client, wh, monkeypatch
     client.post(f"/new-ad/{d.id}/kleinanzeigen/price", data={**PUBLISH, "kleinanzeigen_price": "12"})
     assert _get(d.id).also.get("kleinanzeigen_price") is None         # the shown default (the suggestion): not mine,
                                                                       # the new analysis decides
+
+
+def test_publish_on_vinted_too(client, wh, monkeypatch):  # noqa: F811
+    """"Publish on" with Vinted ticked: the choice is saved as ticked and, once the willhaben ad is up, it goes on
+    Vinted as its own job (copied as a draft there and published); the button names the sites."""
+    from app.services import crosspost
+    _kleinanzeigen(monkeypatch, available=True)
+    monkeypatch.setattr(crosspost, "_vinted_on", lambda: True)
+    monkeypatch.setattr("app.platforms.enabled", lambda pid: True)
+    listed = []
+    monkeypatch.setattr(crosspost, "enqueue_listed", lambda ad_id: listed.append(ad_id) or True)
+    d = _prepared_draft(client)
+    page = client.get(f"/new-ad/{d.id}").text
+    assert 'name="vinted" value="1"' in page and "data-publish-btn" in page
+    assert client.post(f"/new-ad/{d.id}/also", data={"vinted": "1", "vinted_shown": "1"}).status_code == 204
+    assert _get(d.id).also.get("vinted") is True and 'name="vinted" value="1" checked' in client.get(f"/new-ad/{d.id}").text
+    client.post(f"/new-ad/{d.id}/willhaben/publish", data={**PUBLISH, "handover": "pickup"})
+    wait_jobs()
+    assert _get(d.id).status == "published" and listed == ["1000000001"]
+    client.post(f"/new-ad/{d.id}/also", data={"vinted_shown": "1"})              # unticked: only Vinted changes
+    assert _get(d.id).also.get("vinted") is False

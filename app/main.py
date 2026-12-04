@@ -2822,7 +2822,14 @@ def _kleinanzeigen_offer(d: AdDraft | None = None) -> dict[str, bool]:
     checked = get_setting("kleinanzeigen_post_default") == "1"
     if d is not None and "kleinanzeigen" in (d.also or {}):
         checked = bool(d.also["kleinanzeigen"])
-    return {"ka_available": available, "ka_checked": checked}
+    from app.services import crosspost
+    try:                                  # Vinted: switched on and its login not known to be lost
+        vinted = platforms.enabled("vinted") and crosspost._vinted_on()
+    except Exception as e:  # noqa: BLE001
+        log.warning("Vinted login state unknown: %s", e)
+        vinted = False
+    return {"ka_available": available, "ka_checked": checked, "vinted_available": vinted,
+            "vinted_checked": bool((d.also or {}).get("vinted")) if d is not None else False}
 
 
 @app.get("/new-ad", response_class=HTMLResponse)
@@ -2855,10 +2862,14 @@ async def new_ad_create(notes: str = Form(""), photos: list[UploadFile] = File(d
 
 
 @app.post("/new-ad/{draft_id:int}/also")
-async def new_ad_also(draft_id: int, kleinanzeigen: str = Form("")):
-    """The "also on Kleinanzeigen" tick, saved as it is ticked: the willhaben card is drawn anew with every category
-    pick and would otherwise show the Settings default until the publish. Answers with nothing to swap (204)."""
-    ad_creator.set_also(draft_id, "kleinanzeigen", _ticked(kleinanzeigen))
+async def new_ad_also(request: Request, draft_id: int):
+    """A tick of "Publish on" (kleinanzeigen, vinted), saved as it is ticked: the willhaben card is drawn anew with
+    every category pick and would otherwise show the defaults until the publish. Only the sites the request names
+    change. Answers with nothing to swap (204)."""
+    form = await request.form()
+    named = [s for s in ("kleinanzeigen", "vinted") if s in form or f"{s}_shown" in form]
+    for site in named or ["kleinanzeigen"]:        # nothing named: the Mini App's unticked Kleinanzeigen box
+        ad_creator.set_also(draft_id, site, _ticked(form.get(site)))
     return Response(status_code=204)
 
 

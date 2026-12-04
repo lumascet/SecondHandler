@@ -1093,6 +1093,18 @@ def _post_on_kleinanzeigen(wh_ad_id: str) -> None:
         log.warning("ad %s not queued for Kleinanzeigen: %s", wh_ad_id, e)
 
 
+def _post_on_vinted(wh_ad_id: str) -> None:
+    """The willhaben ad goes on Vinted as well: copied as a draft there and published (crosspost.enqueue_listed, its own
+    background job). A failure there shows on the ad's Vinted line in My ads; the ad is online on willhaben already."""
+    from app.services import crosspost
+
+    try:
+        if not crosspost.enqueue_listed(wh_ad_id):
+            log.info("ad %s not queued for Vinted: another action of it waits", wh_ad_id)
+    except Exception as e:  # noqa: BLE001
+        log.warning("ad %s not queued for Vinted: %s", wh_ad_id, e)
+
+
 async def _publish_willhaben(draft_id: int, option: int, values: dict[str, str], stop_after: str | None,
                              shipping: dict[str, Any] | None, job: Any = None, code: str | None = None):
     from app.willhaben import insert
@@ -1174,6 +1186,8 @@ async def _publish_willhaben(draft_id: int, option: int, values: dict[str, str],
         db.commit()
     if (d.also or {}).get("kleinanzeigen"):      # "also on Kleinanzeigen": a job of its own, never fails this publish
         _post_on_kleinanzeigen(res["ad_id"])
+    if (d.also or {}).get("vinted"):             # "Publish on Vinted": the same, copied there and published
+        _post_on_vinted(res["ad_id"])
     if d.vinted_ad:                              # copied from an ad only on Vinted: now one ad on both sites
         from app.services import crosspost
         crosspost.link_willhaben(d.vinted_ad, res["ad_id"])

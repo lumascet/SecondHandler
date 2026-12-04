@@ -113,19 +113,28 @@
         {# sent in the background with the (maybe unsaved) title, description and price; only this card, the head and the
            error line are swapped, so edits in the fields stay #}
         <form method="post" action="/new-ad/{{ d.id }}/willhaben/publish" id="wh-publish" class="flex flex-col"
+              x-data="{ on: {{ 'true' if ka_checked and ka_available else 'false' }}, vin: {{ 'true' if vinted_checked and vinted_available else 'false' }} }"
               hx-post="/new-ad/{{ d.id }}/willhaben/publish" hx-include="#title, #desc, #price, #quantity" title="{{ _('Goes live on willhaben as a free private ad – it waits a few seconds in the queue, where you can take it back.') }}"
               hx-target="#willhaben" hx-select="#willhaben" hx-select-oob="#draft-error,#draft-head" hx-swap="outerHTML" hx-push-url="false">
           <div class="flex flex-col gap-2.5 border-b border-base-300 px-5 py-3.5">{{ ui.eyebrow(_("Category")) }}{% with pick_q=(d.category_hint or '').replace('›', '>').split('>')[-1].replace('/', ' ').strip() if not plan.options else '', pick_url="/new-ad/" ~ d.id ~ "/willhaben/category", pick_target="#willhaben", pick_select="#willhaben", pick_oob="#draft-error,#draft-head" %}{% include "_category_picker.html" %}{% endwith %}
             <div class="flex flex-wrap items-center gap-1.5"><input name="category_query" form="wh-prepare" value="{{ plan.query or '' }}" placeholder="{{ _('Category search term, e.g. speaker') }}" class="input input-sm w-[170px] max-w-full bg-base-200 font-normal"><button id="wh-prepare-btn" form="wh-prepare" class="btn btn-sm"><span class="loading loading-spinner loading-xs hidden busy:inline-block"></span>{{ _("Prepare for willhaben") if not plan.options else _("Check categories again") }}</button></div></div>
           {% if plan.options %}
           <div class="flex flex-col gap-2.5 border-b border-base-300 px-5 py-3.5">{{ ui.eyebrow(_("Handover")) }}{% include "_wh_handover.html" %}</div>
-          {% if ka_available %}
-          <div id="ka-box" class="flex flex-col border-b border-base-300" x-data="{ on: {{ 'true' if ka_checked else 'false' }} }">
-            <label class="flex cursor-pointer items-start gap-2.5 px-5 py-3.5"><input type="checkbox" name="kleinanzeigen" value="1" {% if ka_checked %}checked{% endif %} class="checkbox checkbox-primary checkbox-sm mt-0.5" @change="on = $event.target.checked" hx-post="/new-ad/{{ d.id }}/also" hx-trigger="change" hx-params="kleinanzeigen" hx-swap="none"><span class="flex min-w-0 flex-col gap-0.5"><span>{{ _("Also post on Kleinanzeigen") }}</span><small class="text-[12.5px] text-muted">{{ _("Posted there right after willhaben, with the same text and photos, at its own price below; Claude picks the category.") }}</small></span></label>
-            {% include "_ka_price.html" %}
+          {# where it goes: willhaben always (the other copies are made from the willhaben ad), Kleinanzeigen and Vinted
+             as ticked; each tick is saved at once (/new-ad/<id>/also), the button names the choice #}
+          <div id="ka-box" class="flex flex-col border-b border-base-300" data-publish-on>
+            <div class="flex flex-col gap-2.5 px-5 py-3.5">
+            {{ ui.eyebrow(_("Publish on")) }}
+            <div class="flex flex-wrap gap-1.5">
+              <span class="flex items-center gap-1.5 rounded-full border border-primary bg-brand-soft px-3 py-1 text-[13px] text-primary" title="{{ _('Always: the other sites get a copy of the willhaben ad') }}">{{ ui.site_mark('willhaben', 13) }}willhaben</span>
+              {% if ka_available %}<label class="flex cursor-pointer items-center gap-1.5 rounded-full border border-base-300 px-3 py-1 text-[13px] transition-colors has-[:checked]:border-primary has-[:checked]:bg-brand-soft has-[:checked]:text-primary"><input type="checkbox" name="kleinanzeigen" value="1" {% if ka_checked %}checked{% endif %} class="sr-only" @change="on = $event.target.checked" hx-post="/new-ad/{{ d.id }}/also" hx-trigger="change" hx-vals='{"kleinanzeigen_shown": "1"}' hx-params="kleinanzeigen,kleinanzeigen_shown" hx-swap="none">{{ ui.site_mark('kleinanzeigen', 13) }}Kleinanzeigen</label>{% endif %}
+              {% if vinted_available %}<label class="flex cursor-pointer items-center gap-1.5 rounded-full border border-base-300 px-3 py-1 text-[13px] transition-colors has-[:checked]:border-primary has-[:checked]:bg-brand-soft has-[:checked]:text-primary"><input type="checkbox" name="vinted" value="1" {% if vinted_checked %}checked{% endif %} class="sr-only" @change="vin = $event.target.checked" hx-post="/new-ad/{{ d.id }}/also" hx-trigger="change" hx-vals='{"vinted_shown": "1"}' hx-params="vinted,vinted_shown" hx-swap="none">{{ ui.site_mark('vinted', 13) }}Vinted</label>{% endif %}
+            </div>
+            <small class="text-[12.5px] text-muted">{{ _("The other sites get the same text and photos right after willhaben; Claude picks their category. Kleinanzeigen has a price of its own (below); Vinted takes willhaben's.") }}</small>
+            </div>
+            {% if ka_available %}{% include "_ka_price.html" %}{% endif %}
           </div>
-          {% endif %}
-          <div class="flex flex-wrap items-center gap-3 px-5 py-3.5"><button class="btn btn-primary">{{ _("Publish on willhaben now") }}</button><small class="text-muted">{{ _("Takes about half a minute: photos are uploaded, then the free ad is activated. Nothing that costs money is ever booked.") }}</small></div>
+          <div class="flex flex-wrap items-center gap-3 px-5 py-3.5"><button class="btn btn-primary" data-publish-btn><span x-text="{{ _('Publish on {sites}')|tojson|forceescape }}.replace('{sites}', ['willhaben', on && 'Kleinanzeigen', vin && 'Vinted'].filter(Boolean).join(' + '))">{{ _("Publish on willhaben now") }}</span></button><small class="text-muted">{{ _("Takes about half a minute: photos are uploaded, then the free ad is activated. Nothing that costs money is ever booked.") }}</small></div>
           {% endif %}
         </form>
         <script>(() => { const f = document.getElementById('wh-publish'); f.addEventListener('submit', e => {   // without htmx only

@@ -258,6 +258,34 @@ def enqueue(ad_id: str) -> bool:
     return True
 
 
+def enqueue_listed(ad_id: str) -> bool:
+    """A freshly published willhaben ad on Vinted too ("Publish on" of the draft): copied there as a draft and
+    published, one background job. A refusal on the way stays on the ad's Vinted line in My ads, where List and Publish
+    take it up again. False: another action of the ad waits."""
+    from app.services.my_ads import _mark, _unmark
+
+    row = _mark(ad_id, "vinted")
+    if row is None:
+        return False
+
+    async def run(job: jobs.Job) -> str:
+        try:
+            first = await to_vinted(ad_id, job)
+            v = _linked([ad_id]).get(ad_id) or {}
+            done = await publish(ad_id) if v.get("state") == "draft" and v.get("id") else first
+        except Exception as e:                 # shown on the ad's Vinted line, gone once it works
+            _set(ad_id, error=t("Not on Vinted: {error}", error=e))
+            _unmark(ad_id)
+            raise
+        _set(ad_id, error=None)
+        _unmark(ad_id)
+        return done
+
+    jobs.submit("myads-vinted", t("„{title}“ on Vinted", title=(row.heading or ad_id)[:60]), run,
+                current=f"ad:{ad_id}", on_cancel=lambda: _unmark(ad_id), quiet=True)
+    return True
+
+
 def item_url(item_id: Any, state: str | None) -> str:
     """A draft has no page of its own on Vinted, only its edit page."""
     return f"{vl.ORIGIN}/items/{item_id}/edit" if state == "draft" else f"{vl.ORIGIN}/items/{item_id}"

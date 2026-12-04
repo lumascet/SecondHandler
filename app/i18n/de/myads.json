@@ -41,5 +41,10 @@
  "Fetch the ad from willhaben again (otherwise a copy up to 5 minutes old is shown)": "Anzeige neu von willhaben laden (sonst wird eine bis zu 5 Minuten alte Kopie gezeigt)",
  "willhaben is still reviewing this ad – activate it again once the review is over": "willhaben prüft diese Anzeige noch – nach der Prüfung nochmal aktivieren",
  "Passive": "Passiv",
- "{n} photos could not be used (JPG, PNG, WebP, GIF or HEIC up to 15 MB)": "{n} Fotos konnten nicht verwendet werden (JPG, PNG, WebP, GIF oder HEIC bis 15 MB)"
+ "{n} photos could not be used (JPG, PNG, WebP, GIF or HEIC up to 15 MB)": "{n} Fotos konnten nicht verwendet werden (JPG, PNG, WebP, GIF oder HEIC bis 15 MB)",
+ "Publish on": "Veröffentlichen auf",
+ "Publish on {sites}": "Auf {sites} veröffentlichen",
+ "Always: the other sites get a copy of the willhaben ad": "Immer: die anderen Seiten bekommen eine Kopie der willhaben-Anzeige",
+ "The other sites get the same text and photos right after willhaben; Claude picks their category. Kleinanzeigen has a price of its own (below); Vinted takes willhaben's.": "Die anderen Seiten bekommen gleich nach willhaben denselben Text und dieselben Fotos; Claude wählt dort die Kategorie. Kleinanzeigen hat einen eigenen Preis (unten), Vinted übernimmt den von willhaben.",
+ "„{title}“ on Vinted": "„{title}“ auf Vinted"
 }
