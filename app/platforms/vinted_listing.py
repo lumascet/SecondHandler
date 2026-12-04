@@ -71,6 +71,10 @@ class ListingError(RuntimeError):
     pass
 
 
+class EditPageEmpty(ListingError):
+    """The item's edit page holds no item: Vinted is checking it again (right after new photos) – a later try works."""
+
+
 # ------------------------------------------------------------------ pure helpers (tested without a browser)
 def leaves(tree: list[dict[str, Any]], path: tuple[str, ...] = ()) -> list[tuple[int, str]]:
     """Every category one can list in: (id, "Elektronik > Computer > Laptops")."""
@@ -551,7 +555,7 @@ class Upload:
         await self.page.wait_for_timeout(1500)
         item = item_from_payload(next_payload(await self.page.content()), item_id)
         if item is None:
-            raise ListingError(f"Vinted item {item_id} not found on its edit page")
+            raise EditPageEmpty(f"Vinted item {item_id} not found on its edit page")
         return item
 
     async def save_item(self, item_id: int | str, body: dict[str, Any]) -> None:

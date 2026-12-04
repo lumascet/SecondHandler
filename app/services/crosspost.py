@@ -597,6 +597,10 @@ async def sync(only: list[str] | None = None) -> dict[str, int]:
                     counts["shown"] += 1
                 if ad_id in want and state in ("active", "draft"):
                     await _sync_content(up, ad_id, v, want[ad_id], counts)
+            except vl.EditPageEmpty as e:     # Vinted checks the item again (new photos): not an error, next sync
+                log.info("vinted sync of %s: %s – tried again at the next sync", ad_id, e)
+                _set(ad_id, state=state, url=item_url(v["id"], state), checked=utcnow().isoformat())
+                continue
             except Exception as e:  # noqa: BLE001 - one item must not stop the others; tried again next time
                 log.warning("vinted sync of %s failed: %s", ad_id, e)
                 _set(ad_id, state=state, url=item_url(v["id"], state), checked=utcnow().isoformat(),

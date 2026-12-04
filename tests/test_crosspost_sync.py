@@ -154,6 +154,9 @@ async def test_photos_to_all_sites_sits_with_the_photos(monkeypatch):
     from tests.test_jobs import finish_jobs
     page = open("app/templates/_myad_description.html").read()
     assert "data-photos-everywhere" in page and "data-photos-everywhere" not in open("app/templates/myads.html").read()
+    # its answer replaces the ad's pane (without a target the whole page landed inside the pane, 12-04)
+    form = page[page.index('action="/myads/{{ a.ad_id }}/vinted/photos"'):][:300]
+    assert 'hx-target="#myads-detail"' in form and 'hx-select="#myads-detail"' in form
     assert 'Save on all sites' in open("app/templates/myad_edit.html").read()
     synced = []
     monkeypatch.setattr(cp, "schedule_sync", synced.append)
