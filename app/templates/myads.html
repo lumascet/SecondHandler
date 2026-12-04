@@ -136,12 +136,45 @@
       <div class="mt-1 text-muted">{{ _("checked {t}", t=a.last_checked_at|ago) }}{% if a.last_action %} · {{ a.last_action }}{% endif %}</div>
       {% if a.last_error %}<div class="mt-1 text-[13px] text-error">{{ a.last_error }}</div>{% endif %}
       {% if a.pending_action %}<div class="mt-1.5">{{ pending_note(a) }}</div>{% endif %}
+      {# the price and its change: filled in by the buyers' view below (the public ad page) #}
+      {% if wh %}<div id="myad-price-head" class="mt-1.5 min-h-7"></div>{% endif %}
     </div>
   </div>
+  {# phone: two even columns; wider: one row with Delete on the right. While an action waits for its job: none.
+     The willhaben actions send in the background and swap in the fresh detail and list (no reload). #}
+  {% if wh and not a.pending_action and a.status != 'deleted' %}
+  <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center" hx-target="#myads-detail" hx-select="#myads-detail" hx-swap="outerHTML"
+       hx-select-oob="#myads-rows,#myads-chips,#myads-count">
+    <a class="btn whitespace-nowrap max-sm:px-2 max-sm:text-[13px]" href="/myads/{{ a.ad_id }}/edit" data-loading>{{ _("Edit") }}</a>
+    {% if a.status == 'active' %}<form method="post" action="/myads/{{ a.ad_id }}/deactivate" hx-post="/myads/{{ a.ad_id }}/deactivate"><button class="btn w-full whitespace-nowrap max-sm:px-2 max-sm:text-[13px]" title="{{ _('Take this ad offline on willhaben. You can activate it again.') }}">{{ _("Deactivate") }}</button></form>
+    {% elif a.status not in ('sold', 'reserved') %}<form method="post" action="/myads/bulk/activate" hx-post="/myads/bulk/activate"><input type="hidden" name="ids" value="{{ a.ad_id }}"><button class="btn w-full whitespace-nowrap max-sm:px-2 max-sm:text-[13px]" title="{{ _('Put this ad online again on willhaben. If willhaben offers no “Activate”, it is republished as a new ad.') }}">{{ _("Activate") }}</button></form>{% endif %}
+    <form method="post" action="/myads/{{ a.ad_id }}/delete" class="col-span-2 sm:ml-auto" hx-post="/myads/{{ a.ad_id }}/delete" hx-confirm="{{ _('Delete „{title}“ on willhaben for good? willhaben cannot bring it back.', title=a.heading or a.ad_id) }}" data-confirm-delete><button class="btn btn-ghost w-full text-error hover:bg-bad-soft" title="{{ _('Deletes the ad on willhaben for good – it waits a few seconds in the queue, where you can still take it back.') }}">{{ _("Delete") }}</button></form>
+  </div>
+  {% endif %}
+  {# sold / reserved: one click does it here and on willhaben (_sale_actions.html); the sale page has the ledger and
+     the notices to the other buyers #}
+  {% if wh and not a.replaced_by %}
+  <section class="flex flex-col gap-2.5" data-myad-sale>
+    <div class="flex flex-wrap items-center justify-end gap-2 -mb-1"><a class="link link-primary text-[12.5px] no-underline" href="/sold/{{ a.ad_id }}?kind={{ a.sale_status or 'sold' }}{% if a.sale_conversation_id %}&buyer={{ a.sale_conversation_id }}{% endif %}">{{ _("Sale page: stock, the other buyers") }} →</a></div>
+    {% with p = sale_panel(a.ad_id, a.sale_conversation_id), target = '#myads-detail', next = '/myads?ad=' ~ a.ad_id ~ keep, oob = '#myads-rows,#myads-chips,#myads-count', inline = true %}{% include "_sale_actions.html" %}{% endwith %}
+    {# sold here or on willhaben, yet pieces are left (a PayLivery sale willhaben marked sold, a sale that fell through):
+       the count corrected and online again in one click (my_ads.reopen); one less than the ledger's rest is the guess #}
+    {% if (a.sale_status == 'sold' or a.status == 'sold') and not a.relist and not a.pending_action %}
+    {% set st = stock_of(a) %}
+    <form method="post" action="/myads/{{ a.ad_id }}/reopen" hx-post="/myads/{{ a.ad_id }}/reopen" hx-target="#myads-detail" hx-select="#myads-detail"
+          hx-swap="outerHTML" hx-select-oob="#myads-rows,#myads-chips,#myads-count" class="flex flex-wrap items-end gap-2 border-t border-base-300 pt-2.5">
+      <label class="flex flex-col gap-1"><span class="text-[12.5px] text-muted">{{ _("Pieces still available") }}</span>
+        <input type="number" name="available" value="{{ [(st.remaining if st else 1) - 1, 1]|max }}" min="1" max="999" step="1" required inputmode="numeric" class="input input-sm w-20 bg-base-200"></label>
+      <button class="btn whitespace-nowrap max-sm:px-2 max-sm:text-[13px]" title="{{ _('Records the pieces sold that are missing here, sells on and puts the ad online again on willhaben – as a new ad when willhaben offers no way back.') }}">{{ ui.icon('refresh', 14) }}{{ _("Online again") }}</button>
+    </form>
+    {% endif %}
+  </section>
+  {% endif %}
   {# where the ad is listed: the same for each site – its state and its page; a button only where there is a step
      to take (publish a draft, list it where it is not yet). Editing ("Edit") and the sync reach both sites by
      themselves, so neither "edit there" nor "sync now" (10-28). #}
   <div class="flex flex-col gap-1.5 rounded-box border border-base-300 bg-base-100 px-4 py-3" data-listings>
+    {{ ui.eyebrow(_("Where it is online"), 'mb-0.5') }}
     {# two columns per line: the site, then its steps; steps that wrap line up under the steps, not under the
        site's name (360 px phones, 10-28) #}
     <div class="grid grid-cols-[112px_minmax(0,1fr)] items-start gap-x-2 text-[13px]" data-listing="willhaben">
@@ -201,11 +234,7 @@
         <form method="post" action="/myads/{{ a.ad_id }}/kleinanzeigen/forget" hx-post="/myads/{{ a.ad_id }}/kleinanzeigen/forget"><button class="btn btn-xs btn-ghost" title="{{ _('Drops the record here only: this app stops waiting for the posting, and the ad may be listed again. An ad that is online on Kleinanzeigen stays there – delete it there.') }}">{{ _("Forget") }}</button></form>
       {% else %}
         <span class="text-muted">{{ _("No longer on Kleinanzeigen") if ka.id else _("not listed") }}</span>
-        {% if ka_ok %}<form method="post" action="/myads/{{ a.ad_id }}/kleinanzeigen" hx-post="/myads/{{ a.ad_id }}/kleinanzeigen" class="flex flex-wrap items-center gap-1.5">
-          <select name="ship" class="select select-xs" title="{{ _('How the item is offered for shipping on Kleinanzeigen') }}" data-ka-ship>
-            {% for v, lbl in [('', _("Shipping: as set") ~ ' (' ~ ka_ship_labels[ka_ship_default] ~ ')'), ('own', ka_ship_labels.own), ('pickup', ka_ship_labels.pickup), ('kleinanzeigen', ka_ship_labels.kleinanzeigen)] %}
-            <option value="{{ v }}" {% if (ka.ship or '') == v %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
-          </select>
+        {% if ka_ok %}<form method="post" action="/myads/{{ a.ad_id }}/kleinanzeigen" hx-post="/myads/{{ a.ad_id }}/kleinanzeigen" id="ka-list-{{ a.ad_id }}" class="flex flex-wrap items-center gap-1.5">
           <button class="btn btn-xs" title="{{ _('Title, text, price, photos and category posted on Kleinanzeigen through its own ad form, in the browser of the app') }}">{{ _("List") }}</button></form>{% endif %}
       {% endif %}
       {% if ka.price and not ka.pending %}{% set dpct = ((ka.price - ka.wh_price) * 100 / ka.wh_price)|round|int if ka.wh_price else 0 %}<span class="text-muted" data-ka-price{% if ka.price_note %} title="{{ ka.price_note }}"{% endif %}>{{ _("Price there: {price}", price=ka.price|eur) }}{% if dpct > 0 %} · {{ _("{n} % above willhaben", n=dpct) }}{% elif dpct < 0 %} · {{ _("{n} % below willhaben", n=-dpct) }}{% endif %}</span>{% endif %}
@@ -214,51 +243,41 @@
     </div>
     {% endif %}
     {% if a.vinted and a.vinted.error %}<small class="text-[12.5px] text-error" data-vinted-error>{{ a.vinted.error }}</small>{% endif %}
-    {# the ad's photos onto the other sites (Vinted): the originals where the app has them, in willhaben's order #}
+  </div>
+  {% if wh %}
+  {# settings of the ad, one box per category, the most used first; each setting has one place (12-04). The buyers'
+     view at the bottom only shows. #}
+  {{ ui.eyebrow(_("Settings"), '-mb-2 mt-1') }}
+  <section class="rounded-box border border-base-300 bg-base-100" data-settings="shipping">
+    <h3 class="px-5 pt-4 pb-3 text-[14px] font-semibold">{{ _("Shipping & payment") }}</h3>
+    {# PayLivery and the carrier, the pickup place: filled in by the buyers' view (willhaben's public page) #}
+    <div id="myad-shipping" class="px-5 pb-4">{{ ui.skel_lines(2) }}</div>
+    {% if ka_ok and wh and not a.replaced_by and not ka.pending and not (ka.id and ka.state != 'gone') and ka.state != 'check' %}
+    <div class="grid grid-cols-[130px_minmax(0,1fr)] items-center gap-x-3 border-t border-base-300 px-5 py-3 text-[13px]" data-ka-shipping>
+      <span class="text-muted">Kleinanzeigen</span>
+      <span class="flex flex-wrap items-center gap-2"><select name="ship" form="ka-list-{{ a.ad_id }}" class="select select-xs w-auto bg-base-200" title="{{ _('How the item is offered for shipping on Kleinanzeigen') }}" data-ka-ship>
+            {% for v, lbl in [('', _("Shipping: as set") ~ ' (' ~ ka_ship_labels[ka_ship_default] ~ ')'), ('own', ka_ship_labels.own), ('pickup', ka_ship_labels.pickup), ('kleinanzeigen', ka_ship_labels.kleinanzeigen)] %}
+            <option value="{{ v }}" {% if (ka.ship or '') == v %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+          </select><small class="text-muted">{{ _("used when you list it there") }}</small></span>
+    </div>{% endif %}
+  </section>
+  <section class="rounded-box border border-base-300 bg-base-100" data-settings="photos">
+    <h3 class="px-5 pt-4 pb-3 text-[14px] font-semibold">{{ _("Photos") }}</h3>
+    <div class="flex flex-col gap-2 px-5 pb-4 text-[13px]">
+      <span id="myad-photo-count" class="text-muted">{{ _("Photos") }}</span>
+      <div class="flex flex-wrap items-center gap-2" hx-target="#myads-detail" hx-select="#myads-detail" hx-swap="outerHTML">
+        <a class="btn btn-xs" href="/myads/{{ a.ad_id }}/edit#photos" data-loading>{{ _("Change photos") }}</a>
+        {# the ad's photos onto the other sites (Vinted): the originals where the app has them, in willhaben's order #}
     {% if (a.vinted or {}).get('id') and a.vinted.state in ('active', 'hidden', 'draft', 'reserved') and not a.pending_action %}
-    <form method="post" action="/myads/{{ a.ad_id }}/vinted/photos" hx-post="/myads/{{ a.ad_id }}/vinted/photos" hx-target="#myads-detail" hx-select="#myads-detail" hx-swap="outerHTML" class="border-t border-base-300 pt-2.5">
+    <form method="post" action="/myads/{{ a.ad_id }}/vinted/photos" hx-post="/myads/{{ a.ad_id }}/vinted/photos" hx-target="#myads-detail" hx-select="#myads-detail" hx-swap="outerHTML" class="contents">
       <button class="btn btn-xs" title="{{ _('Replaces the photos on Vinted with your originals in full resolution (the ones you uploaded here), in the order of the willhaben ad. willhaben itself is not changed: it compresses every photo.') }}" data-photos-everywhere>{{ ui.icon('refresh', 13) }}{{ _("Upload photos again") }}</button>
     </form>{% endif %}
-  </div>
-  {# phone: two even columns; wider: one row with Delete on the right. While an action waits for its job: none.
-     The willhaben actions send in the background and swap in the fresh detail and list (no reload). #}
-  {% if wh and not a.pending_action and a.status != 'deleted' %}
-  <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center" hx-target="#myads-detail" hx-select="#myads-detail" hx-swap="outerHTML"
-       hx-select-oob="#myads-rows,#myads-chips,#myads-count">
-    <a class="btn whitespace-nowrap max-sm:px-2 max-sm:text-[13px]" href="/myads/{{ a.ad_id }}/edit" data-loading>{{ _("Edit") }}</a>
-    {% if a.status == 'active' %}<form method="post" action="/myads/{{ a.ad_id }}/deactivate" hx-post="/myads/{{ a.ad_id }}/deactivate"><button class="btn w-full whitespace-nowrap max-sm:px-2 max-sm:text-[13px]" title="{{ _('Take this ad offline on willhaben. You can activate it again.') }}">{{ _("Deactivate") }}</button></form>
-    {% elif a.status not in ('sold', 'reserved') %}<form method="post" action="/myads/bulk/activate" hx-post="/myads/bulk/activate"><input type="hidden" name="ids" value="{{ a.ad_id }}"><button class="btn w-full whitespace-nowrap max-sm:px-2 max-sm:text-[13px]" title="{{ _('Put this ad online again on willhaben. If willhaben offers no “Activate”, it is republished as a new ad.') }}">{{ _("Activate") }}</button></form>{% endif %}
-    <form method="post" action="/myads/{{ a.ad_id }}/delete" class="col-span-2 sm:ml-auto" hx-post="/myads/{{ a.ad_id }}/delete" hx-confirm="{{ _('Delete „{title}“ on willhaben for good? willhaben cannot bring it back.', title=a.heading or a.ad_id) }}" data-confirm-delete><button class="btn btn-ghost w-full text-error hover:bg-bad-soft" title="{{ _('Deletes the ad on willhaben for good – it waits a few seconds in the queue, where you can still take it back.') }}">{{ _("Delete") }}</button></form>
-  </div>
-  {% endif %}
-  {# sold / reserved: one click does it here and on willhaben (_sale_actions.html); the sale page has the ledger and
-     the notices to the other buyers #}
-  {% if wh and not a.replaced_by %}
-  <section class="flex flex-col gap-2.5 rounded-box border border-base-300 bg-base-100 px-5 py-4">
-    <div class="flex flex-wrap items-center justify-between gap-2">{{ ui.eyebrow(_("Sale")) }}<a class="link link-primary text-[12.5px] no-underline" href="/sold/{{ a.ad_id }}?kind={{ a.sale_status or 'sold' }}{% if a.sale_conversation_id %}&buyer={{ a.sale_conversation_id }}{% endif %}">{{ _("Sale page: stock, the other buyers") }} →</a></div>
-    {% with p = sale_panel(a.ad_id, a.sale_conversation_id), target = '#myads-detail', next = '/myads?ad=' ~ a.ad_id ~ keep, oob = '#myads-rows,#myads-chips,#myads-count', inline = true %}{% include "_sale_actions.html" %}{% endwith %}
-    {# sold here or on willhaben, yet pieces are left (a PayLivery sale willhaben marked sold, a sale that fell through):
-       the count corrected and online again in one click (my_ads.reopen); one less than the ledger's rest is the guess #}
-    {% if (a.sale_status == 'sold' or a.status == 'sold') and not a.relist and not a.pending_action %}
-    {% set st = stock_of(a) %}
-    <form method="post" action="/myads/{{ a.ad_id }}/reopen" hx-post="/myads/{{ a.ad_id }}/reopen" hx-target="#myads-detail" hx-select="#myads-detail"
-          hx-swap="outerHTML" hx-select-oob="#myads-rows,#myads-chips,#myads-count" class="flex flex-wrap items-end gap-2 border-t border-base-300 pt-2.5">
-      <label class="flex flex-col gap-1"><span class="text-[12.5px] text-muted">{{ _("Pieces still available") }}</span>
-        <input type="number" name="available" value="{{ [(st.remaining if st else 1) - 1, 1]|max }}" min="1" max="999" step="1" required inputmode="numeric" class="input input-sm w-20 bg-base-200"></label>
-      <button class="btn whitespace-nowrap max-sm:px-2 max-sm:text-[13px]" title="{{ _('Records the pieces sold that are missing here, sells on and puts the ad online again on willhaben – as a new ad when willhaben offers no way back.') }}">{{ ui.icon('refresh', 14) }}{{ _("Online again") }}</button>
-    </form>
-    {% endif %}
+      </div>
+    </div>
   </section>
-  {% endif %}
-
-
-  {# its price among similar ads (the price check, this ad left out): fair range, what sells faster #}
-  {% if wh and a.status == 'active' and not a.sale_status %}
-  <div id="myad-price" hx-get="/hits/ad/willhaben/{{ a.ad_id }}/deal?quick=1&mine=1" hx-trigger="load delay:500ms" hx-swap="innerHTML">{{ ui.skel_deal() }}</div>
-  {% endif %}
-  {% if wh %}{# auto-renew, pieces, automatic answers, the text as buyers see it: willhaben's side of the ad #}
-  <section class="rounded-box border border-base-300 bg-base-100">
-    <div class="grid grid-cols-1 gap-4 border-b border-base-300 px-5 py-4 sm:grid-cols-2">
+  <section class="rounded-box border border-base-300 bg-base-100" data-settings="term">
+    <h3 class="px-5 pt-4 pb-3 text-[14px] font-semibold">{{ _("Term & pieces") }}</h3>
+    <div class="grid grid-cols-1 gap-4 border-b border-base-300 px-5 pb-4 sm:grid-cols-2">
       <div>{{ ui.eyebrow(_("Expires"), 'mb-1') }}<div class="text-base tabular-nums">{{ a.end_date|local('%d.%m.%Y %H:%M') }}</div><div class="text-[13px] text-muted">{{ a.end_date|ago }}</div></div>
       <form method="post" action="/myads/{{ a.ad_id }}/auto-renew" x-data="autosave" class="flex items-start justify-between gap-3"
             @autosaved="$event.detail.ok && refreshInPlace([document.getElementById('row-{{ a.ad_id }}')])">
@@ -274,7 +293,7 @@
     {# several identical pieces in one ad (app/services/stock.py): the sold workflow counts them down; a saved count
        changes the stock line here and in the list (and may sell the ad out or open it again) #}
     <form method="post" action="/myads/{{ a.ad_id }}/quantity" x-data="autosave"
-          @autosaved="$event.detail.ok && refreshInPlace([document.getElementById('myads-detail'), document.getElementById('myads-rows')])" class="grid grid-cols-1 items-start gap-3 border-b border-base-300 px-5 py-4 sm:grid-cols-[1fr_180px]">
+          @autosaved="$event.detail.ok && refreshInPlace([document.getElementById('myads-detail'), document.getElementById('myads-rows')])" class="grid grid-cols-1 items-start gap-3 px-5 py-4 sm:grid-cols-[1fr_180px]">
       <div>{{ ui.eyebrow(_("Pieces"), 'mb-1') }}
         <div class="text-base">{{ stock_text(a) or _("One item") }}</div>
         <div class="text-[13px] text-muted">{{ _("Several identical pieces in this ad: the price is per piece, the ad stays online until the last one is sold.") }}</div></div>
@@ -282,10 +301,13 @@
         <input type="number" name="quantity" min="1" max="999" step="1" inputmode="numeric" class="input w-full bg-base-200" value="{{ a.quantity if a.quantity is not none else '' }}" placeholder="{{ _('one item') }}">
         <small class="text-xs text-muted" aria-live="polite" x-text="state"></small></label>
     </form>
-    <form method="post" action="/myads/{{ a.ad_id }}/auto-reply" id="ad-{{ a.ad_id }}" x-data="autosave" class="flex flex-col gap-3 px-5 py-4"
+  </section>
+  <section class="rounded-box border border-base-300 bg-base-100" data-settings="answers">
+    <h3 class="px-5 pt-4 pb-3 text-[14px] font-semibold">{{ _("Automatic answers") }}</h3>
+    <form method="post" action="/myads/{{ a.ad_id }}/auto-reply" id="ad-{{ a.ad_id }}" x-data="autosave" class="flex flex-col gap-3 px-5 pb-4"
           @autosaved="$event.detail.ok && refreshInPlace([document.getElementById('row-{{ a.ad_id }}')])">
       <label class="flex cursor-pointer items-start justify-between gap-3" x-data="{ on: {{ 'true' if a.auto_reply else 'false' }} }">
-        <div>{{ ui.eyebrow(_("Automatic answers"), 'mb-1') }}
+        <div>
           <div class="text-base" x-text="on ? {{ _('On — Claude answers simple questions')|tojson|forceescape }} : {{ _('Off')|tojson|forceescape }}">{{ _("On — Claude answers simple questions") if a.auto_reply else _("Off") }}</div>
           <div class="text-[13px] text-muted">{{ _("Uncertain cases (price negotiation, open questions, suspected scam) end up as a draft, with a push via Home Assistant.") }}</div></div>
         <input type="checkbox" class="toggle toggle-primary mt-[22px]" name="on" x-model="on" {% if a.auto_reply %}checked{% endif %}>
@@ -301,6 +323,13 @@
         <span class="flex-1"></span><small class="text-muted" aria-live="polite" x-text="state"></small><noscript><button class="btn btn-sm">{{ _("Save") }}</button></noscript></div>
     </form>
   </section>
+  {% endif %}
+  {% if wh and a.status == 'active' and not a.sale_status %}
+  {{ ui.eyebrow(_("Information"), '-mb-2 mt-1') }}
+  {# its price among similar ads (the price check, this ad left out): fair range, what sells faster #}
+  <div id="myad-price" hx-get="/hits/ad/willhaben/{{ a.ad_id }}/deal?quick=1&mine=1" hx-trigger="load delay:500ms" hx-swap="innerHTML">{{ ui.skel_deal() }}</div>
+  {% endif %}
+  {% if wh %}
   {# the ad's text as willhaben shows it (its public page, cached briefly), loaded once the panel is open #}
   <section class="flex flex-col gap-2 rounded-box border border-base-300 bg-base-100 px-5 py-4" id="myad-description"
            hx-get="/myads/{{ a.ad_id }}/description" hx-trigger="load" hx-swap="innerHTML">

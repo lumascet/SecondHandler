@@ -1,25 +1,14 @@
 {# My ads → panel: the ad as buyers see it on willhaben (GET /myads/<id>/description, swapped into #myad-description):
-   price and condition, every photo, pickup and delivery options, the text (the price check sits above, in the panel).
-   d: the public ad page (anonymous, cached briefly). #}
+   price and condition, every photo, pickup and delivery options, the text. Only shows – no setting here (12-04): the
+   same page fills the price change in the head, PayLivery in "Shipping & payment" and the photo count in "Photos"
+   (out of band, below). d: the public ad page (anonymous, cached briefly). #}
 {% import "_ui.html" as ui %}
-{# "Reload" here, where it acts: fetches the ad from willhaben anew (otherwise a copy up to 5 minutes old) #}
-<div class="flex items-center justify-between gap-2">{{ ui.eyebrow(_("As buyers see it")) }}
-  <button type="button" class="link link-primary inline-flex items-center gap-1 text-[12.5px] no-underline" title="{{ _('Fetch the ad from willhaben again (otherwise a copy up to 5 minutes old is shown)') }}"
-          hx-get="/myads/{{ a.ad_id }}/description?refresh=1" hx-target="#myad-description" hx-swap="innerHTML" hx-disabled-elt="this"><span class="busy:hidden">{{ ui.icon('refresh', 13) }}</span><span class="loading loading-spinner loading-xs hidden busy:inline-block"></span>{{ _("Reload") }}</button></div>
+<div class="flex items-center justify-between gap-2">{{ ui.eyebrow(_("As buyers see it")) }}<small class="text-[12px] text-muted">{{ _("view only") }}</small></div>
 {% if error %}<p class="m-0 text-[13px] text-error">{{ error }}</p>
 {% elif not d %}<p class="m-0 text-[13px] text-muted">{{ _("willhaben shows no text for this ad (offline or under review).") }}</p>
 {% else %}
-{# the price changes right here (POST /myads/<id>/price, a background job: the panel shows "Saving…"); the edit page is
-   for title, text and photos #}
-<div class="flex flex-wrap items-center gap-2.5" data-myad-price x-data="{ edit: false }">
-  <span class="text-xl font-bold" x-show="!edit">{{ d.price_display or (d.price|eur) }}</span>
-  <button type="button" class="btn btn-ghost btn-xs text-muted" x-show="!edit" @click="edit = true; $nextTick(() => $refs.price.select())">{{ _("Change price") }}</button>
-  <form method="post" action="/myads/{{ a.ad_id }}/price" x-show="edit" x-cloak class="flex items-center gap-1.5" @keydown.escape.prevent="edit = false"
-        hx-post="/myads/{{ a.ad_id }}/price" hx-target="#myads-detail" hx-select="#myads-detail" hx-swap="outerHTML" hx-select-oob="#myads-rows,#flash">
-    <label class="input input-sm w-32 gap-1 bg-base-200"><span class="text-muted">€</span><input name="price" x-ref="price" inputmode="decimal" value="{{ ('%.2f'|format(d.price)).rstrip('0').rstrip('.') if d.price is not none else '' }}" class="w-full text-right font-semibold" aria-label="{{ _('Price') }}"></label>
-    <button class="btn btn-primary btn-sm">{{ _("Save on all sites") }}</button>
-    <button type="button" class="btn btn-ghost btn-sm" @click="edit = false">{{ _("Cancel") }}</button>
-  </form>
+<div class="flex flex-wrap items-center gap-2.5" data-myad-price>
+  <span class="text-xl font-bold">{{ d.price_display or (d.price|eur) }}</span>
   {{ ui.condition_pill(d.item_condition, d.item_condition_label, d.platform, 'self-center') }}{% if d.category_path %}<span class="text-[12.5px] text-muted">{{ d.category_path|join(' › ') }}</span>{% endif %}</div>
 {% if d.images %}
 {# a gallery like the ad viewer's: the large photo (click: zoomed to the whole window, arrows and keys there too),
@@ -59,23 +48,47 @@
     {% for img in d.images %}<button type="button" @click="i = {{ loop.index0 }}" class="shrink-0 overflow-hidden rounded-md border-2 transition" :class="i === {{ loop.index0 }} ? 'border-primary' : 'border-transparent opacity-70 hover:opacity-100'" aria-label="{{ _('Photo {n} of {total}', n=loop.index, total=d.images|length) }}"><img src="{{ img }}" alt="" loading="lazy" referrerpolicy="no-referrer" class="h-14 w-[72px] object-cover"></button>{% endfor %}
   </div>
   {% endif %}
-  <small class="text-[12px] text-muted">{{ _("{n} photos · the first is the cover", n=d.images|length) }} · <a class="link link-primary no-underline" href="/myads/{{ a.ad_id }}/edit#photos" data-loading>{{ _("Change photos") }}</a></small>
+  <small class="text-[12px] text-muted">{{ _("{n} photos · the first is the cover", n=d.images|length) }}</small>
 </div>
 {% endif %}
 <div class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]" data-myad-delivery>
   <span class="text-muted">{{ _("Pickup") }}</span><span>{{ d.location or d.place or _("no place given") }}</span>
   <span class="text-muted">{{ _("Delivery") }}</span>
   <span>{% if d.shipping_options %}{% for o in d.shipping_options %}<span class="block">PayLivery {{ o.name }}{% if o.point is not none %} · {{ _("pickup point {price}", price=o.point|eur) }}{% endif %}{% if o.home is not none %} · {{ _("to the door {price}", price=o.home|eur) }}{% endif %}</span>{% endfor %}<span class="block text-[12px] text-muted">{{ _("The buyer pays shipping and the buyer protection fee.") }}</span>
-
-      {# the carrier: the owner picks it (preferred one of Settings first); sent again, PayLivery is set with it #}
-      <form method="post" action="/myads/{{ a.ad_id }}/paylivery" hx-post="/myads/{{ a.ad_id }}/paylivery" hx-target="#myads-detail" hx-select="#myads-detail" hx-swap="outerHTML" class="mt-1 flex flex-wrap items-center gap-1.5" data-paylivery-carrier>
-        <select name="carrier" class="select select-xs w-auto bg-base-200" aria-label="{{ _('Carrier') }}">{% for v, lbl in paylivery_carriers() %}<option value="{{ v }}">{{ lbl }}</option>{% endfor %}</select>
-        <button class="btn btn-xs" title="{{ _('PayLivery with this carrier instead (where willhaben offers it for the parcel size)') }}">{{ _("Change carrier") }}</button></form>
-    {% elif d.paylivery_enabled %}PayLivery{% else %}{{ _("pickup only (no PayLivery)") }}
-      <form method="post" action="/myads/{{ a.ad_id }}/paylivery" hx-post="/myads/{{ a.ad_id }}/paylivery" hx-target="#myads-detail" hx-select="#myads-detail" hx-swap="outerHTML" class="mt-1 flex flex-wrap items-center gap-1.5">
-        <select name="carrier" class="select select-xs w-auto bg-base-200" aria-label="{{ _('Carrier') }}">{% for v, lbl in paylivery_carriers() %}<option value="{{ v }}">{{ lbl }}</option>{% endfor %}</select>
-        <button class="btn btn-xs" data-paylivery-on title="{{ _('Shipping with PayLivery on willhaben for this ad, with this carrier where willhaben offers it for the parcel size') }}">{{ _("Turn on PayLivery") }}</button></form>{% endif %}</span>
+    {% elif d.paylivery_enabled %}PayLivery{% else %}{{ _("pickup only (no PayLivery)") }}{% endif %}</span>
 </div>
 {% if d.description %}<p class="m-0 whitespace-pre-line text-[13.5px] leading-relaxed">{{ d.description }}</p>{% endif %}
 {# no price check here: the ad's own one (with the seller's view) sits above this section, once (10-28: twice) #}
 {% endif %}
+
+{# ---- out of band: the settings this page knows, each in its group of the panel ---- #}
+{# the price, in the head: changed right there (POST /myads/<id>/price, a background job; the panel shows "Saving…") #}
+<div id="myad-price-head" hx-swap-oob="true" class="mt-1.5 min-h-7">{% if d %}
+<div class="flex flex-wrap items-center gap-2" data-myad-price-edit x-data="{ edit: false }">
+  <span class="text-base font-semibold" x-show="!edit">{{ d.price_display or (d.price|eur) }}</span>
+  <button type="button" class="btn btn-ghost btn-xs text-muted" x-show="!edit" @click="edit = true; $nextTick(() => $refs.price.select())">{{ _("Change price") }}</button>
+  <form method="post" action="/myads/{{ a.ad_id }}/price" x-show="edit" x-cloak class="flex items-center gap-1.5" @keydown.escape.prevent="edit = false"
+        hx-post="/myads/{{ a.ad_id }}/price" hx-target="#myads-detail" hx-select="#myads-detail" hx-swap="outerHTML" hx-select-oob="#myads-rows,#flash">
+    <label class="input input-sm w-32 gap-1 bg-base-200"><span class="text-muted">€</span><input name="price" x-ref="price" inputmode="decimal" value="{{ ('%.2f'|format(d.price)).rstrip('0').rstrip('.') if d.price is not none else '' }}" class="w-full text-right font-semibold" aria-label="{{ _('Price') }}"></label>
+    <button class="btn btn-primary btn-sm">{{ _("Save on all sites") }}</button>
+    <button type="button" class="btn btn-ghost btn-sm" @click="edit = false">{{ _("Cancel") }}</button>
+  </form>
+</div>{% endif %}</div>
+{# Shipping & payment: PayLivery with its carrier (the owner picks it, the preferred one of Settings first), the pickup place #}
+<div id="myad-shipping" hx-swap-oob="true" class="px-5 pb-4">
+  {% if d %}
+  <div class="grid grid-cols-[130px_minmax(0,1fr)] items-start gap-x-3 gap-y-2.5 text-[13px]" data-myad-shipping>
+    <span class="text-muted">PayLivery</span>
+    <span>{% if d.shipping_options or d.paylivery_enabled %}{{ _("On") }}{% for o in d.shipping_options or [] %} <span class="text-muted">· {{ o.name }}</span>{% endfor %}{% else %}{{ _("Off – pickup only") }}{% endif %}</span>
+    <span class="pt-1 text-muted">{{ _("Carrier") }}</span>
+    <form method="post" action="/myads/{{ a.ad_id }}/paylivery" hx-post="/myads/{{ a.ad_id }}/paylivery" hx-target="#myads-detail" hx-select="#myads-detail" hx-swap="outerHTML" class="flex flex-wrap items-center gap-1.5" data-paylivery-carrier>
+      <select name="carrier" class="select select-xs w-auto bg-base-200" aria-label="{{ _('Carrier') }}">{% for v, lbl in paylivery_carriers() %}<option value="{{ v }}">{{ lbl }}</option>{% endfor %}</select>
+      {% if d.shipping_options or d.paylivery_enabled %}<button class="btn btn-xs" title="{{ _('PayLivery with this carrier instead (where willhaben offers it for the parcel size)') }}">{{ _("Change carrier") }}</button>
+      {% else %}<button class="btn btn-xs" data-paylivery-on title="{{ _('Shipping with PayLivery on willhaben for this ad, with this carrier where willhaben offers it for the parcel size') }}">{{ _("Turn on PayLivery") }}</button>{% endif %}
+      <small class="text-muted">{{ _("preselected: Settings → Selling") }}</small></form>
+    <span class="text-muted">{{ _("Pickup") }}</span>
+    <span>{{ d.location or d.place or _("no place given") }} <a class="link link-primary no-underline text-[12.5px]" href="/myads/{{ a.ad_id }}/edit" data-loading>{{ _("Edit") }}</a></span>
+  </div>
+  {% else %}<p class="m-0 text-[13px] text-muted">{{ error or _("willhaben shows no text for this ad (offline or under review).") }}</p>{% endif %}
+</div>
+<span id="myad-photo-count" hx-swap-oob="true" class="text-muted">{% if d and d.images %}{{ _("{n} photos · the first is the cover", n=d.images|length) }}{% else %}{{ _("Photos") }}{% endif %}</span>

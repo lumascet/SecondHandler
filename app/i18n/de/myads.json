@@ -68,5 +68,14 @@
  "Change carrier": "Versanddienst ändern",
  "PayLivery with this carrier instead (where willhaben offers it for the parcel size)": "PayLivery mit diesem Versanddienst (wo willhaben ihn für die Paketgröße anbietet)",
  "Shipping with PayLivery on willhaben for this ad, with this carrier where willhaben offers it for the parcel size": "Versand mit PayLivery auf willhaben für diese Anzeige, mit diesem Versanddienst, wo willhaben ihn für die Paketgröße anbietet",
- "PayLivery on: {size} {carrier} – {wanted} is not offered for this parcel size": "PayLivery an: {size} {carrier} – {wanted} gibt es für diese Paketgröße nicht"
+ "PayLivery on: {size} {carrier} – {wanted} is not offered for this parcel size": "PayLivery an: {size} {carrier} – {wanted} gibt es für diese Paketgröße nicht",
+ "Where it is online": "Wo es online ist",
+ "Shipping & payment": "Versand & Bezahlung",
+ "Term & pieces": "Laufzeit & Stückzahl",
+ "Information": "Information",
+ "view only": "nur Ansicht",
+ "On": "An",
+ "Off – pickup only": "Aus – nur Abholung",
+ "preselected: Settings → Selling": "Vorauswahl: Einstellungen → Verkauf",
+ "used when you list it there": "gilt beim Einstellen dort"
 }

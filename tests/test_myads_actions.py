@@ -818,9 +818,18 @@ def test_the_panel_loads_the_ads_text(monkeypatch):
         assert "HTTP 500" in c.get("/myads/2/description").text
         assert "shows no text" in c.get("/myads/3/description").text
         assert c.get("/myads/9/description").status_code == 404
-        # "Reload" fetches anew, in the section it reloads; the link opens willhaben's own editor
-        assert 'hx-get="/myads/1/description?refresh=1"' in frag and "/edit\"" not in frag
+        # the buyers' view only shows (12-04): no form, no "Change …"; the settings it knows go to their groups
+        view = frag[:frag.index('id="myad-price-head"')]
+        assert "<form" not in view and "Change" not in view and "refresh=1" not in view
+        assert 'id="myad-price-head" hx-swap-oob="true"' in frag and 'action="/myads/1/price"' in frag
+        assert 'id="myad-shipping" hx-swap-oob="true"' in frag and "data-paylivery-carrier" in frag
+        assert 'id="myad-photo-count" hx-swap-oob="true"' in frag and "2 photos" in frag
         assert "anzeige-bearbeiten" not in panel                     # "Edit" here reaches both sites (10-28)
+        # the pane's order: head with actions → where it is online → settings by category → information → buyers' view
+        marks = ['id="myad-price-head"', 'action="/myads/1/deactivate"', "data-listings", 'data-settings="shipping"',
+                 'data-settings="photos"', 'data-settings="term"', 'data-settings="answers"', 'id="myad-price"',
+                 'id="myad-description"']
+        assert [panel.index(m) for m in marks] == sorted(panel.index(m) for m in marks)
         refreshed.clear()
         c.get("/myads/1/description?refresh=1")
         assert refreshed == [True]
