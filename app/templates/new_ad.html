@@ -9,13 +9,13 @@
          @dragenter.prevent="over = true" @dragover.prevent="over = true"
          @dragleave="if (!$el.contains($event.relatedTarget)) over = false" @dragend="over = false"
          @drop.prevent="over = false; pick([...$event.dataTransfer.files])">
-    <input type="file" name="photos" accept="image/*" multiple x-ref="input" class="sr-only" @change="pick([...$el.files])"{% if required %} required{% endif %}>
+    <input type="file" name="photos" accept="image/*,.heic,.heif" multiple x-ref="input" class="sr-only" @change="pick([...$el.files])"{% if required %} required{% endif %}>
     <span>{{ _("Drag photos here or") }} <u>{{ _("choose them") }}</u> <span x-text="files.length ? T.selected.replace('{n}', files.length) : ''"></span></span>
     {% if hint %}<small>{{ hint }}</small>{% endif %}
   </label>
   <div class="flex flex-wrap gap-1.5" x-show="urls.length" x-cloak>
     <template x-for="(u, i) in urls" :key="u">
-      <span class="relative"><img :src="u" :alt="files[i].name" :title="files[i].name" class="size-[68px] rounded-md object-cover"><button type="button" class="absolute top-0.5 right-0.5 grid size-5 place-items-center rounded-full bg-black/60 text-xs leading-none text-white" :aria-label="T.remove.replace('{name}', files[i].name)" @click="remove(i)">×</button></span>
+      <span class="relative"><img :src="u" :alt="files[i].name" :title="files[i].name" class="size-[68px] rounded-md object-cover" @error="$el.classList.add('hidden'); $el.nextElementSibling.classList.remove('hidden')"><span class="hidden size-[68px] place-items-center rounded-md bg-base-200 text-[11px] font-semibold text-muted [&:not(.hidden)]:grid" :title="files[i].name" x-text="files[i].name.split('.').pop().toUpperCase()"></span><button type="button" class="absolute top-0.5 right-0.5 grid size-5 place-items-center rounded-full bg-black/60 text-xs leading-none text-white" :aria-label="T.remove.replace('{name}', files[i].name)" @click="remove(i)">×</button></span>
     </template>
   </div>
 </div>
@@ -78,13 +78,16 @@
   </aside>
 </div>
 <script>
+const PHOTO_EXT = /\.(jpe?g|png|webp|gif|heic|heif)$/i;
 const T = {{ {"remove": _("Remove {name}"), "selected": _("· {n} selected"), "tooMany": _("At most {max} photos – the rest were left out.")}|tojson }};
 document.addEventListener('alpine:init', () => Alpine.data('photoDrop', max => ({
   max, over: false, files: [], urls: [], T,
   // adds the picked images (no duplicates by name and size), keeps at most max; the input always holds the list
   pick(list) {
     const before = this.files.length;
-    for (const f of list) if (f.type.startsWith('image/') && !this.files.some(g => g.name === f.name && g.size === f.size)) this.files.push(f);
+    // by type or by name: browsers other than Safari know no HEIC type (an iPhone photo comes with an empty one), the
+    // server turns it into a JPEG (ad_creator.accepted)
+    for (const f of list) if ((f.type.startsWith('image/') || PHOTO_EXT.test(f.name)) && !this.files.some(g => g.name === f.name && g.size === f.size)) this.files.push(f);
     if (this.files.length > this.max) { this.files = this.files.slice(0, this.max); alert(this.T.tooMany.replace('{max}', this.max)); }
     if (this.files.length !== before || list.length) this.sync();
   },

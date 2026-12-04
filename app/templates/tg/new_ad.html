@@ -16,7 +16,7 @@
   {% if mode == 'single' %}
   <form method="post" action="/new-ad" enctype="multipart/form-data" id="new-ad-form" class="sec" style="margin-top: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px" data-new-ad>
     <label class="sub">{{ _("Notes about the item") }}<textarea class="field" name="notes" rows="5" placeholder="{{ _('KTM mountain bike, frame M, 2019, new brake pads, small scratch on the top tube, pickup Vienna 15') }}"></textarea></label>
-    <label class="sub">{{ _("Photos") }} · {{ _("up to {n}", n=8) }}<input class="field" type="file" name="photos" accept="image/*" multiple data-max="8"></label>
+    <label class="sub">{{ _("Photos") }} · {{ _("up to {n}", n=8) }}<input class="field" type="file" name="photos" accept="image/*,.heic,.heif" multiple data-max="8"></label>
     <div class="tg-previews" style="display: flex; flex-wrap: wrap; gap: 8px"></div><span class="sub" data-photo-note aria-live="polite"></span>
     <label class="sub" style="display: flex; align-items: center; gap: 8px"><input type="checkbox" name="auto_publish" value="1">{{ _("Publish on willhaben as soon as Claude is done") }}</label>
     {% if ka_available %}<label class="sub" style="display: flex; align-items: center; gap: 8px"><input type="checkbox" name="kleinanzeigen" value="1" {% if ka_checked %}checked{% endif %}>{{ _("Also post on Kleinanzeigen") }}</label>{% endif %}
@@ -25,7 +25,7 @@
   </form>
   {% else %}
   <form method="post" action="/new-ad/batch" enctype="multipart/form-data" id="new-ad-form" class="sec" style="margin-top: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px" data-new-batch>
-    <label class="sub">{{ _("All photos, in any order") }} · {{ _("up to {n}", n=max_batch) }}<input class="field" type="file" name="photos" accept="image/*" multiple required data-max="{{ max_batch }}"></label>
+    <label class="sub">{{ _("All photos, in any order") }} · {{ _("up to {n}", n=max_batch) }}<input class="field" type="file" name="photos" accept="image/*,.heic,.heif" multiple required data-max="{{ max_batch }}"></label>
     <span class="sub">{{ _("Claude sorts them into one draft per item") }}</span>
     <div class="tg-previews" style="display: flex; flex-wrap: wrap; gap: 8px"></div><span class="sub" data-photo-note aria-live="polite"></span>
     <label class="sub">{{ _("Details for all items") }} ({{ _("optional") }})<textarea class="field" name="notes" rows="2" placeholder="{{ _('everything from the storage room, pickup Vienna 15, no shipping') }}"></textarea></label>
