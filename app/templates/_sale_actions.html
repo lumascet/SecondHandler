@@ -13,7 +13,7 @@
    of the caller (Edit, Deactivate … Delete), states and questions on lines of their own below; else (chat column):
    stacked, full width #}
 {% set row = inline == 'row' %}{% set below = ' order-last basis-full' if row else '' %}
-{% set bcls = 'btn w-full whitespace-nowrap max-sm:px-2 max-sm:text-[13px]' if row else 'btn whitespace-nowrap max-sm:px-2 max-sm:text-[13px]' if inline else 'btn btn-sm h-auto min-h-8 w-full justify-start py-1.5 text-left font-normal whitespace-normal break-words' %}
+{% set bcls = 'btn w-full whitespace-nowrap max-sm:px-2 max-sm:text-[13px] sm:w-auto' if row else 'btn whitespace-nowrap max-sm:px-2 max-sm:text-[13px]' if inline else 'btn btn-sm h-auto min-h-8 w-full justify-start py-1.5 text-left font-normal whitespace-normal break-words' %}
 <div id="sale-actions" class="{{ 'contents' if row else 'flex flex-col gap-2.5' }}" hx-target="{{ target }}" hx-select="{{ target }}" hx-swap="outerHTML"
      hx-select-oob="#flash{% if oob %},{{ oob }}{% endif %}" {% if wh.pending %}data-pending-key="ad:{{ a.ad_id }}"{% endif %}>
   {% set hidden %}<input type="hidden" name="buyer" value="{{ buyer.id if buyer else '' }}"><input type="hidden" name="next" value="{{ next }}">{% endset %}
@@ -58,7 +58,7 @@
           <input type="text" inputmode="decimal" name="price" value="{{ ('%.2f'|format(p.agreed)).rstrip('0').rstrip('.') if p.agreed is not none else '' }}" class="input input-sm bg-base-200 {{ 'w-28' if inline else 'w-full' }}"></label>
       </div>
       {% endif %}
-      <button class="{{ 'btn w-full whitespace-nowrap max-sm:px-2 max-sm:text-[13px]' if row else 'btn btn-primary whitespace-nowrap max-sm:px-2 max-sm:text-[13px]' if inline else 'btn btn-primary btn-sm h-auto min-h-8 w-full justify-start py-1.5 text-left whitespace-normal break-words' }}"
+      <button class="{{ 'btn w-full whitespace-nowrap max-sm:px-2 max-sm:text-[13px] sm:w-auto' if row else 'btn btn-primary whitespace-nowrap max-sm:px-2 max-sm:text-[13px]' if inline else 'btn btn-primary btn-sm h-auto min-h-8 w-full justify-start py-1.5 text-left whitespace-normal break-words' }}"
               title="{{ _('Records the sale here (automatic answers off) and marks the ad sold on willhaben – that step waits a few seconds in the queue, where you can take it back.') if not st else _('Records the sale here; the last piece marks the ad sold on willhaben.') }}">
         {{ ui.icon('check', 14) }}{% if who %}{{ _("Mark sold to {name}", name=who) }}{% elif st %}{{ _("Record sale") }}{% else %}{{ _("Mark sold") }}{% endif %}</button>
     </form>
