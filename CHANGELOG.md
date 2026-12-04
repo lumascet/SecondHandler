@@ -3,6 +3,36 @@
 What changed in each release of SecondHandler, newest first. The pictures are in `docs/releases/v<version>/`;
 every GitHub release takes its text from its section here.
 
+## [SecondHandler 0.5.11](https://github.com/lumascet/SecondHandler/releases/tag/v0.5.11)
+
+A release about order: an own ad's pane and the start page follow one set of rules – what needs you first, every
+setting in one place, grouped by what it is about, and the view of the buyers only shows.
+
+<p align="center"><img src="docs/releases/v0.5.11/ad-pane.png" alt="An own ad's pane: the actions in one row, where it is online, and the settings grouped by category" width="860"></p>
+
+### My ads
+
+- **The ad's pane in a fixed order**: the head with the price and every action in one row (Edit, Deactivate, Mark
+  sold, Reserve, and Delete on the right), then **Where it is online**, then the **settings by category** –
+  Shipping & payment, Photos, Term & pieces, Automatic answers – then the price check, and last **As buyers see it**.
+- **As buyers see it only shows**: no button, no choice in it any more. The price is changed in the head, PayLivery
+  and its carrier under Shipping & payment, the photos under Photos; Kleinanzeigen's shipping choice moved there too.
+- **Choose the PayLivery carrier** (Post, DPD, Hermes) when turning PayLivery on, or change it later; the preferred one
+  of Settings → Selling is preselected. Where willhaben does not offer it for the parcel size, the cheapest is taken and
+  the result says so.
+- **Upload photos again** sends your original photos in full resolution to Vinted, in the order of the willhaben ad.
+- Right after new photos Vinted checks an item again and hides it for a while; the sync no longer shows that as an
+  error.
+
+### Start page
+
+<p align="center"><img src="docs/releases/v0.5.11/home.png" alt="The start page: To do on top, buying beside selling, then what happened" width="860"></p>
+
+- **To do** on top lists only what waits for you: unread messages, open drafts, expired ads and connection problems –
+  or says that nothing does.
+- Then **buying** (new hits, search agents, the latest hits) beside **selling** (ads online, ads that expire soon),
+  what happened, and the **connections** folded into one line that opens by itself when one has a problem.
+
 ## [SecondHandler 0.5.10](https://github.com/lumascet/SecondHandler/releases/tag/v0.5.10)
 
 A release about selling from the phone and about search agents that need less of you: iPhone photos work everywhere,

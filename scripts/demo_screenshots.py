@@ -512,7 +512,7 @@ def serve(port: int) -> None:
 
 
 # ------------------------------------------------------------------ screenshots
-EXTRA = {"hits-phone", "swipe-phone", "agent-drawer", "tg-swipe"}     # only when asked for (--only): release notes, not the README
+EXTRA = {"hits-phone", "swipe-phone", "agent-drawer", "tg-swipe", "home", "ad-pane"}     # only when asked for (--only): release notes, not the README
 SHOTS = {
     # name: (path, viewport, action)
     "dashboard": ("/", (1440, 900), None),
@@ -527,6 +527,8 @@ SHOTS = {
     "swipe-phone": ("/hits/swipe", (390, 844), "no-dock"),
     "agent-drawer": ("/agents", (1440, 900), "drawer"),     # an agent's settings: countries, shipping
     "tg-swipe": ("/tg/hits/swipe", (390, 844), "tg"),       # the Mini App's swipe page
+    "home": ("/", (1440, 1000), "no-setup"),                # the start page: to do, buying, selling
+    "ad-pane": ("/myads?ad=8a000003", (1440, 1500), None),  # an own ad's pane: actions, sites, settings by group
 }
 
 
@@ -565,6 +567,9 @@ async def shoot(base: str, out: Path, only: set[str] | None) -> None:
             elif action == "no-dock":       # the jobs pill floats over the swipe buttons on a phone
                 await p.evaluate("[...document.querySelectorAll('body *')].filter(e => getComputedStyle(e).position"
                                  " === 'fixed' && e.innerText.trim() === 'Background').forEach(e => e.remove())")
+                await p.wait_for_timeout(200)
+            elif action == "no-setup":      # the setup hint names this server's host: not in a public picture
+                await p.evaluate("document.querySelectorAll('[role=status]').forEach(e => e.remove())")
                 await p.wait_for_timeout(200)
             elif action == "scroll-result":
                 await p.locator("#ps-box").scroll_into_view_if_needed()
