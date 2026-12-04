@@ -917,3 +917,18 @@ async def test_paylivery_goes_with_the_preferred_carrier(monkeypatch):
 def test_the_pane_offers_the_switch():
     from app.main import _offers_carrier
     assert _offers_carrier([{"name": "Post Paket S"}], "Post") and not _offers_carrier([{"name": "dpd S"}], "Post")
+
+
+def test_the_owner_picks_the_carrier_in_the_pane(monkeypatch):
+    """The pane's carrier choice goes to the job (only a carrier PayLivery has); the preferred one is listed first."""
+    from fastapi.testclient import TestClient
+
+    from app.main import _paylivery_carriers, app
+    set_setting("sell_carrier", "post")
+    assert _paylivery_carriers()[0] == ("Post", "Post") and ("dpd", "DPD") in _paylivery_carriers()
+    got = []
+    monkeypatch.setattr(crosspost, "enqueue_paylivery", lambda ad_id, only_as_before=False, carrier=None: got.append(carrier) or True)
+    with TestClient(app) as c:
+        c.post("/myads/1800/paylivery", data={"carrier": "Hermes"})
+        c.post("/myads/1800/paylivery", data={"carrier": "UPS"})          # not a PayLivery carrier: the preference
+    assert got == ["Hermes", None]

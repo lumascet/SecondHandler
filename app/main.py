@@ -348,7 +348,17 @@ def _offers_carrier(options: list[dict[str, Any]] | None, carrier: str) -> bool:
     return any(carrier.lower() in str(o.get("name") or "").lower() for o in options or [])
 
 
-templates.env.globals.update(preferred_carrier=_preferred_carrier, offers_carrier=_offers_carrier)
+def _paylivery_carriers() -> list[tuple[str, str]]:
+    """The carriers PayLivery offers as (value, label), the preferred one (Settings) first."""
+    from app.willhaben.insert import PAYLIVERY_CARRIERS
+    pref = _preferred_carrier().lower()
+    labels = {"dpd": "DPD"}
+    out = [(c, labels.get(c, c)) for c in PAYLIVERY_CARRIERS]
+    return sorted(out, key=lambda c: c[0].lower() != pref)
+
+
+templates.env.globals.update(preferred_carrier=_preferred_carrier, offers_carrier=_offers_carrier,
+                             paylivery_carriers=_paylivery_carriers)
 templates.env.globals.update(ad_foreign=lambda text: _translate_svc.on() and _translate_svc.foreign(text))   # the viewer's translation    # ui.ship(): shipping next to every price
 
 
@@ -2509,12 +2519,15 @@ async def agent_refine_apply(request: Request, agent_id: int, refine_brief: str 
 
 
 @app.post("/myads/{ad_id}/paylivery")
-async def myads_paylivery(request: Request, ad_id: str):
-    """PayLivery for an own ad that has none (the delivery step of willhaben's form), as a background job."""
+async def myads_paylivery(request: Request, ad_id: str, carrier: str = Form("")):
+    """PayLivery on for an own ad, or another carrier for it (the delivery step of willhaben's form), as a background
+    job. `carrier`: the owner's pick in the pane (Post, dpd, Hermes), else Settings → Selling preferences."""
     from app.services import crosspost
+    from app.willhaben.insert import PAYLIVERY_CARRIERS
     if not ad_id.isdigit():
         raise HTTPException(400)
-    return _queued(request, 1 if crosspost.enqueue_paylivery(ad_id) else 0)
+    pick = next((c for c in PAYLIVERY_CARRIERS if c.lower() == carrier.strip().lower()), None)
+    return _queued(request, 1 if crosspost.enqueue_paylivery(ad_id, carrier=pick) else 0)
 
 
 @app.post("/myads/{ad_id}/vinted/publish")

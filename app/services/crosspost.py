@@ -734,7 +734,7 @@ async def predecessor_shipping(ad_id: str) -> dict[str, Any] | None:
     return ship if ship and ship.get("paylivery") else None
 
 
-async def turn_on_paylivery(ad_id: str, *, only_as_before: bool = False) -> str:
+async def turn_on_paylivery(ad_id: str, *, only_as_before: bool = False, carrier: str | None = None) -> str:
     """PayLivery for an own willhaben ad that has none: the delivery step of willhaben's own form on the ad as it is,
     with the choice of the ad it replaced (a renewal), else shipping as for an item from Vinted. `only_as_before`:
     nothing when the replaced ad had no PayLivery either (the check after a renewal)."""
@@ -746,7 +746,7 @@ async def turn_on_paylivery(ad_id: str, *, only_as_before: bool = False) -> str:
     if not isinstance(ad, dict) or not ad.get("adId"):
         raise vl.ListingError(t("Ad not found"))
     from app.services import selling
-    pref = selling.shipping_preference()[0]
+    pref = (carrier or "").strip() or selling.shipping_preference()[0]   # the owner's pick in the pane, else Settings
     current = await insert.shipping_of(sess, ad)
     if current.get("paylivery"):
         if not pref or str(current.get("carrier") or "").lower() == pref.lower() or only_as_before:
@@ -762,11 +762,15 @@ async def turn_on_paylivery(ad_id: str, *, only_as_before: bool = False) -> str:
     if pref:                                          # Settings → Selling preferences: the carrier wins (12-04: Post)
         shipping["carrier"], shipping["prefer_carrier"] = None, pref
     res = await insert.set_delivery(sess, ad, shipping)
+    got = str((res.get("option") or {}).get("carrier") or "")
+    if pref and got and got.lower() != pref.lower():          # not offered for this size: the cheapest instead
+        return t("PayLivery on: {size} {carrier} – {wanted} is not offered for this parcel size",
+                 size=(res.get("option") or {}).get("size") or "", carrier=got, wanted=pref)
     opt = res.get("option") or {}
     return t("PayLivery on: {size} {carrier}", size=opt.get("size") or "", carrier=opt.get("carrier") or "").strip()
 
 
-def enqueue_paylivery(ad_id: str, *, only_as_before: bool = False) -> bool:
+def enqueue_paylivery(ad_id: str, *, only_as_before: bool = False, carrier: str | None = None) -> bool:
     from app.services.my_ads import _mark, _unmark
 
     row = _mark(ad_id, "edit")
@@ -775,7 +779,7 @@ def enqueue_paylivery(ad_id: str, *, only_as_before: bool = False) -> bool:
 
     async def run(job: jobs.Job) -> str:
         try:
-            msg = await turn_on_paylivery(ad_id, only_as_before=only_as_before)
+            msg = await turn_on_paylivery(ad_id, only_as_before=only_as_before, carrier=carrier)
         except Exception as e:
             _unmark(ad_id, t("PayLivery not turned on: {error}", error=e))
             raise
