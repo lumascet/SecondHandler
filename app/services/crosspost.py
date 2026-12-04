@@ -170,7 +170,12 @@ async def to_vinted(ad_id: str, job: jobs.Job | None = None) -> str:
     if len(title) < 5:
         raise vl.ListingError(t("Vinted needs a title of 5 characters at least"))
     with tempfile.TemporaryDirectory(prefix="wh-vinted-") as tmp:
-        files = await _photo_files(ad_id, plan["photos"], Path(tmp))
+        try:                                   # the originals where known, in willhaben's order
+            sources = await photo_sources(ad_id)
+        except Exception as e:  # noqa: BLE001 - the copy plan's photos instead
+            log.info("ad %s: photo sources not read (%s): willhaben's photos", ad_id, e)
+            sources = list(plan["photos"])
+        files = await _photo_files(sources, Path(tmp))
         step(t("Opening Vinted's upload page"))
         async with vl.Upload() as up:
             tree = await up.catalogs()
@@ -233,17 +238,6 @@ ORIGINAL_MAX_SIDE = 2560     # an original photo for Vinted, scaled down to this
 ORIGINAL_QUALITY = 92
 
 
-def original_photos(ad_id: str) -> list[str]:
-    """The photos of the draft the ad was published from, as uploaded (willhaben keeps its own copies compressed to
-    about 100 KB): [] when the ad came from elsewhere or the files are gone."""
-    from app.db import AdDraft
-    with session() as db:
-        d = db.exec(select(AdDraft).where(AdDraft.wh_ad_id == str(ad_id), AdDraft.status == "published")
-                    .order_by(col(AdDraft.id).desc())).first()
-        paths = list(d.image_paths or []) if d is not None else []
-    return [p for p in paths if Path(p).is_file()]
-
-
 def _scaled(src: str, folder: Path, name: str) -> str:
     """An original photo as a JPEG of at most ORIGINAL_MAX_SIDE px, upright (EXIF), high quality."""
     from PIL import Image, ImageOps
@@ -255,14 +249,27 @@ def _scaled(src: str, folder: Path, name: str) -> str:
     return str(out)
 
 
-async def _photo_files(ad_id: str, urls: list[str], folder: Path) -> list[str]:
-    """The ad's photos for Vinted: the originals of its draft when there are, else willhaben's (downloaded)."""
+async def photo_sources(ad_id: str) -> list[str]:
+    """The ad's photos in willhaben's order, each as its original file where it is known (my_ads.originals_map: the
+    draft's photos, new uploads on the edit page), else willhaben's copy (a URL; willhaben keeps them compressed)."""
+    from app.services import my_ads
+    from app.willhaben import insert
+    from app.willhaben.session import get_session
+    s = get_session()
+    imgs = (await insert.get_own_images(s, await insert.get_own_ad(s, ad_id)))["advertImage"]
+    known = my_ads.originals_map(ad_id, [i["reference"] for i in imgs])
+    return [known.get(i["reference"]) or insert.image_url(i) for i in imgs][:vl.MAX_PHOTOS]
+
+
+async def _photo_files(sources: list[str], folder: Path) -> list[str]:
+    """The photos for Vinted as files: an original scaled (_scaled), a URL downloaded."""
     from app.services import ad_images
-    if originals := original_photos(ad_id):
-        return [_scaled(p, folder, f"foto{i}") for i, p in enumerate(originals[:vl.MAX_PHOTOS], 1)]
     files = []
-    for i, url in enumerate(urls[:vl.MAX_PHOTOS], 1):
-        p = await ad_images.download(url, folder, f"foto{i}")
+    for i, src in enumerate(sources[:vl.MAX_PHOTOS], 1):
+        if not src.startswith(("http://", "https://")):
+            files.append(_scaled(src, folder, f"foto{i}"))
+            continue
+        p = await ad_images.download(src, folder, f"foto{i}")
         if p is None:
             raise vl.ListingError(t("Photo {i} of the ad could not be loaded", i=i))
         files.append(str(p))
@@ -270,17 +277,14 @@ async def _photo_files(ad_id: str, urls: list[str], folder: Path) -> list[str]:
 
 
 async def refresh_photos(ad_id: str) -> str:
-    """The Vinted item's photos replaced by the originals (the draft's, else willhaben's current ones), in their
-    order; text, price and the rest stay as they are on Vinted."""
-
-    from app.willhaben import insert
-    from app.willhaben.session import get_session
+    """The Vinted item's photos made the ad's: the same photos as on willhaben, in its order, the originals where
+    known (photo_sources); text, price and the rest stay as they are on Vinted."""
     v = _linked([ad_id]).get(ad_id)
     if not v or not v.get("id"):
         raise vl.ListingError(t("Not on Vinted yet"))
-    urls = [] if original_photos(ad_id) else (await insert.copy_plan(get_session(), ad_id))["photos"]
+    sources = await photo_sources(ad_id)
     with tempfile.TemporaryDirectory(prefix="wh-vinted-") as tmp:
-        files = await _photo_files(ad_id, urls, Path(tmp))
+        files = await _photo_files(sources, Path(tmp))
         if not files:
             raise vl.ListingError(t("The ad has no photos"))
         async with vl.Upload() as up:

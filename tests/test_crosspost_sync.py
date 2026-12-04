@@ -83,27 +83,27 @@ def _published_draft(ad_id, paths):
         db.commit()
 
 
-def test_vinted_gets_the_drafts_originals_scaled(tmp_path):
-    """willhaben keeps only compressed copies (about 100 KB): an ad published from a draft goes to Vinted with the
-    photos as uploaded, at most ORIGINAL_MAX_SIDE px; an ad from elsewhere has none to offer."""
+def test_originals_are_scaled_for_vinted(tmp_path):
+    """An original photo goes to Vinted upright and at most ORIGINAL_MAX_SIDE px; a URL (willhaben's copy) is fetched."""
     import asyncio
 
     from PIL import Image
-    big = _jpeg(tmp_path / "01.jpg")
-    _published_draft("555", [big, str(tmp_path / "gone.jpg")])
-    assert cp.original_photos("555") == [big] and cp.original_photos("556") == []
     out = tmp_path / "out"
     out.mkdir()
-    files = asyncio.run(cp._photo_files("555", ["https://cache.willhaben.at/x.jpg"], out))
+    files = asyncio.run(cp._photo_files([_jpeg(tmp_path / "01.jpg")], out))
     with Image.open(files[0]) as im:
-        assert max(im.size) == cp.ORIGINAL_MAX_SIDE and im.size == (2560, 1707)
+        assert im.size == (2560, 1707)
 
 
 async def test_photos_again_replaces_the_vinted_photos(monkeypatch, tmp_path, stored):
     """"Photos again": the item keeps everything but its photos, which become the originals in their order."""
     from app.platforms import vinted_listing as vl
-    _published_draft("557", [_jpeg(tmp_path / "a.jpg", (800, 600)), _jpeg(tmp_path / "b.jpg", (800, 600))])
     monkeypatch.setattr(cp, "_linked", lambda only=None: {"557": {"id": "91", "state": "active"}})
+    paths = [_jpeg(tmp_path / "a.jpg", (800, 600)), _jpeg(tmp_path / "b.jpg", (800, 600))]
+
+    async def sources(ad_id):
+        return paths
+    monkeypatch.setattr(cp, "photo_sources", sources)
     item = {"id": 91, "title": "KVM Switch", "description": "Zwei PCs, ein Monitor.", "price": 40, "photo_ids": [1, 2, 3],
             "catalogId": 5, "isDraft": False}
 

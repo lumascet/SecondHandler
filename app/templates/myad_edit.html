@@ -116,13 +116,13 @@
         {% endfor %}
       </div>
       <label class="flex flex-col gap-1.5"><span class="text-[12.5px] text-muted">{{ _("Add photos") }}</span>
-        <input type="file" name="photos" accept="image/jpeg,image/png,image/webp,image/gif" multiple class="file-input file-input-sm w-full bg-base-200"></label>
-      <label class="flex items-center gap-2 text-[13px]"><input type="checkbox" name="new_first" value="1" class="checkbox checkbox-primary checkbox-sm">{{ _("Put new photos first (the first one becomes the cover)") }}</label>
+        <input type="file" name="photos" accept="image/*,.heic,.heif" multiple class="file-input file-input-sm w-full bg-base-200"></label>
+      <small class="text-xs text-muted">{{ _("New photos join the grid above: move them or make one the cover like the others. HEIC (iPhone) works too.") }}</small>
       <div class="flex flex-wrap items-center gap-2">
-        <button id="photo-save" class="btn btn-primary" {% if a.pending_action %}disabled{% endif %}>{{ _("Save photos on willhaben") }}</button>
+        <button id="photo-save" class="btn btn-primary" {% if a.pending_action %}disabled{% endif %}>{{ _("Save photos on all sites") }}</button>
         <small class="text-xs text-muted" id="photo-count"></small>
       </div>
-      <small class="text-xs text-muted">{{ _("Saves only the photos – unsaved text changes above are not included. At most {n} photos; removed photos are gone on willhaben.", n=15) }}</small>
+      <small class="text-xs text-muted">{{ _("Saves only the photos, on every site the ad is on (Vinted gets the same photos in the same order, your originals where the app has them). Unsaved text changes above are not included. At most {n} photos; removed photos are gone.", n=15) }}</small>
     </form>
     <script>
       (() => {
@@ -131,7 +131,7 @@
         const MAX = 15, txt = {{ {"n": _("{n} photos"), "max": _("At most {n} photos – remove some first.", n=15),
                                   "none": _("An ad needs at least one photo.")}|tojson }};
         const update = () => {
-          const kept = grid.querySelectorAll('.photo-tile:not(.removed)').length, n = kept + file.files.length;
+          const n = grid.querySelectorAll('.photo-tile:not(.removed)').length;
           count.textContent = txt.n.replace('{n}', n) + (n > MAX ? ' – ' + txt.max : n < 1 ? ' – ' + txt.none : '');
           document.getElementById('photo-save').disabled = n > MAX || n < 1;
         };
@@ -148,7 +148,28 @@
           }
           update();
         });
-        file.addEventListener('change', update);
+        // the picked files as tiles of their own ("new:<i>", the file's place in the input): moved like the others
+        const newTile = (f, i) => {
+          const tpl = grid.querySelector('.photo-tile');
+          const tile = tpl ? tpl.cloneNode(true) : document.createElement('div');
+          tile.className = 'photo-tile group relative overflow-hidden rounded-[10px] border border-primary';
+          tile.dataset.new = '1';
+          tile.classList.remove('removed');
+          const inp = tile.querySelector('input[name=order]'); if (inp) { inp.value = 'new:' + i; inp.disabled = false; }
+          const box = tile.querySelector('span');
+          if (box) {
+            box.querySelectorAll('img').forEach(x => x.remove());
+            const img = Object.assign(document.createElement('img'), {src: URL.createObjectURL(f), alt: f.name, className: 'absolute inset-0 size-full object-cover'});
+            img.onerror = () => { img.remove(); box.append(Object.assign(document.createElement('span'), {textContent: (f.name.split('.').pop() || '').toUpperCase(), className: 'text-[12px] font-semibold'})); };
+            box.append(img);
+          }
+          return tile;
+        };
+        file.addEventListener('change', () => {
+          grid.querySelectorAll('.photo-tile[data-new]').forEach(t => t.remove());
+          [...file.files].forEach((f, i) => grid.append(newTile(f, i)));
+          update();
+        });
         update();
       })();
     </script>

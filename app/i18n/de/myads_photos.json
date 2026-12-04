@@ -17,5 +17,12 @@
  "Unsupported photo format: {name} (JPG, PNG, WebP)": "Fotoformat nicht unterstützt: {name} (JPG, PNG, WebP)",
  "photos changed on willhaben {when}": "Fotos auf willhaben geändert {when}",
  "Saving the photos failed: {error}": "Speichern der Fotos fehlgeschlagen: {error}",
- "Photos saved on willhaben – status now: {status}": "Fotos auf willhaben gespeichert – Status jetzt: {status}"
+ "Photos saved on willhaben – status now: {status}": "Fotos auf willhaben gespeichert – Status jetzt: {status}",
+ "Unsupported photo format: {name} (JPG, PNG, WebP, HEIC)": "Fotoformat nicht unterstützt: {name} (JPG, PNG, WebP, HEIC)",
+ "New photos join the grid above: move them or make one the cover like the others. HEIC (iPhone) works too.": "Neue Fotos erscheinen oben im Raster: verschieben oder zum Titelbild machen wie die anderen. HEIC (iPhone) geht auch.",
+ "Save photos on all sites": "Fotos auf allen Seiten speichern",
+ "Saves only the photos, on every site the ad is on (Vinted gets the same photos in the same order, your originals where the app has them). Unsaved text changes above are not included. At most {n} photos; removed photos are gone.": "Speichert nur die Fotos, auf jeder Seite, auf der die Anzeige ist (Vinted bekommt dieselben Fotos in derselben Reihenfolge, deine Originale, wo die App sie hat). Ungespeicherte Textänderungen oben sind nicht dabei. Höchstens {n} Fotos; entfernte Fotos sind weg.",
+ "Saving the photos on all sites in the background": "Die Fotos werden im Hintergrund auf allen Seiten gespeichert",
+ "Save the photos of „{title}“ on all sites": "Fotos von „{title}“ auf allen Seiten speichern",
+ "Vinted: {error}": "Vinted: {error}"
 }

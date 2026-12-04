@@ -82,9 +82,9 @@
       </div>
       {% endfor %}
     </div>
-    <label class="sub">{{ _("Add photos") }}<input class="field" type="file" name="photos" accept="image/jpeg,image/png,image/webp,image/gif" multiple></label>
+    <label class="sub">{{ _("Add photos") }}<input class="field" type="file" name="photos" accept="image/*,.heic,.heif" multiple></label>
     <label style="display: flex; gap: 8px; align-items: center; font-size: 14px"><input type="checkbox" name="new_first" value="1">{{ _("Put new photos first (the first one becomes the cover)") }}</label>
-    <button class="chip primary" id="photo-save" {% if a.pending_action %}disabled{% endif %}>{{ _("Save photos on willhaben") }}</button>
+    <button class="chip primary" id="photo-save" {% if a.pending_action %}disabled{% endif %}>{{ _("Save photos on all sites") }}</button>
     <span class="sub">{{ _("Saves only the photos – unsaved text changes above are not included. At most {n} photos; removed photos are gone on willhaben.", n=15) }}</span>
   </form>
   <script>

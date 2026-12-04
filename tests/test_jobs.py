@@ -278,7 +278,7 @@ async def test_photos_wait_as_files_until_the_upload(monkeypatch):
         db.commit()
     got = []
 
-    async def fake_set_photos(ad_id, order, files):
+    async def fake_set_photos(ad_id, order, files, originals=None):
         got.append((order, files))
 
     monkeypatch.setattr(my_ads, "set_photos", fake_set_photos)
@@ -350,7 +350,7 @@ async def test_other_actions_keep_an_unsaved_edit_text(monkeypatch):
         db.add(dbmod.MyAd(ad_id="6", heading="Rad", status="active", pending_payload={"unsaved": {"heading": "Neu"}}))
         db.commit()
 
-    async def fake_set_photos(ad_id, order, files):
+    async def fake_set_photos(ad_id, order, files, originals=None):
         return None
 
     async def fake_on_willhaben(ad_id, kind, *, undo=False, reason_id=None):

@@ -525,15 +525,50 @@ def enqueue_price(ad_id: str, price: float) -> bool:
     return True
 
 
-def enqueue_photos(ad_id: str, order: list[str], new_photos: list[tuple[str, bytes]]) -> bool:
-    """Reorder / remove / add photos as a background job. New photos wait as files in the data folder until the
-    upload. False: the ad already waits for another action."""
+def _photo_ok(name: str, data: bytes) -> tuple[str, bytes]:
+    """An upload as the sites take it: (name, bytes); HEIC/HEIF turned into JPEG (ad_creator.accepted). InsertError
+    for another format or an unreadable file."""
     from pathlib import Path
 
+    from app.services import ad_creator
     from app.willhaben.insert import InsertError
-    for name, _data in new_photos:
-        if PHOTO_MIMES.get(Path(name).suffix.lower()) is None:
-            raise InsertError(t("Unsupported photo format: {name} (JPG, PNG, WebP)", name=name))
+    kept = ad_creator.accepted(name, data)
+    if kept is None or PHOTO_MIMES.get(kept[0]) is None:
+        raise InsertError(t("Unsupported photo format: {name} (JPG, PNG, WebP, HEIC)", name=name))
+    return Path(name).stem + kept[0], kept[1]
+
+
+def _originals_dir(ad_id: str):
+    from app.config import get_settings
+    return get_settings().data_dir / "ad-originals" / str(ad_id)
+
+
+def originals_map(ad_id: str, refs: list[str]) -> dict[str, str]:
+    """{willhaben photo reference: original file} for the ad's photos in `refs` (its order now): what was recorded
+    (MyAd.photo_originals), else – an ad published from a draft, not changed since – the draft's photos by position."""
+    from pathlib import Path
+
+    from sqlmodel import col
+
+    from app.db import AdDraft
+    with session() as db:
+        row = db.get(MyAd, str(ad_id))
+        stored = dict((row.photo_originals or {}) if row else {})
+        d = db.exec(select(AdDraft).where(AdDraft.wh_ad_id == str(ad_id), AdDraft.status == "published")
+                    .order_by(col(AdDraft.id).desc())).first()
+        draft = list(d.image_paths or []) if d is not None else []
+    if not stored and draft and len(draft) == len(refs):
+        stored = dict(zip(refs, draft))
+    return {r: p for r, p in stored.items() if r in refs and Path(p).is_file()}
+
+
+def enqueue_photos(ad_id: str, order: list[str], new_photos: list[tuple[str, bytes]]) -> bool:
+    """Reorder / remove / add photos as a background job, on willhaben and then on the other sites the ad is on
+    (Vinted: the same photos, the originals where known). New photos wait as files in the data folder until the
+    upload; HEIC is turned into JPEG. False: the ad already waits for another action."""
+    from pathlib import Path
+
+    new_photos = [_photo_ok(name, data) for name, data in new_photos]
     row = _mark(ad_id, "photos")
     if row is None:
         return False
@@ -548,21 +583,23 @@ def enqueue_photos(ad_id: str, order: list[str], new_photos: list[tuple[str, byt
     async def run(job: jobs.Job) -> str:
         import shutil
         try:
-            r = await set_photos(ad_id, order, [(name, path.read_bytes()) for name, path in files])
+            r = await set_photos(ad_id, order, [(name, path.read_bytes()) for name, path in files],
+                                 originals=[path for _, path in files])
         except Exception as e:
             _unmark(ad_id, t("Saving the photos failed: {error}", error=e))
             raise
         finally:
             shutil.rmtree(folder, ignore_errors=True)
         _unmark(ad_id)
-        return t("Photos saved on willhaben – status now: {status}", status=(r.status if r else "") or "")
+        done = t("Photos saved on willhaben – status now: {status}", status=(r.status if r else "") or "")
+        return done + (f" · {more}" if (more := await _photos_elsewhere(ad_id)) else "")
 
     def cancelled() -> None:
         import shutil
         _unmark(ad_id)
         shutil.rmtree(folder, ignore_errors=True)
 
-    jobs.submit("myads-photos", t("Save the photos of „{title}“ on willhaben", title=(row.heading or ad_id)[:60]), run,
+    jobs.submit("myads-photos", t("Save the photos of „{title}“ on all sites", title=(row.heading or ad_id)[:60]), run,
                 current=f"ad:{ad_id}", on_cancel=cancelled, quiet=True)
     return True
 
@@ -587,22 +624,54 @@ PHOTO_MIMES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png",
                ".gif": "image/gif"}
 
 
-async def set_photos(ad_id: str, order: list[str], new_photos: list[tuple[str, bytes]]) -> MyAd | None:
-    """Reorder / remove / add photos on willhaben (first = cover), then refresh the status."""
+async def _photos_elsewhere(ad_id: str) -> str:
+    """After a photo change on willhaben: the Vinted copy gets the same photos (crosspost.refresh_photos). Its failure
+    shows on the ad's Vinted line; the willhaben change stands. "" when the ad is on no other site."""
+    from app.services import crosspost
+    with session() as db:
+        row = db.get(MyAd, ad_id)
+    if not (row and (row.vinted or {}).get("id")):
+        return ""
+    try:
+        return await crosspost.refresh_photos(ad_id)
+    except Exception as e:  # noqa: BLE001
+        crosspost._set(ad_id, error=t("Photos not replaced: {error}", error=e))
+        return t("Vinted: {error}", error=e)
+
+
+async def set_photos(ad_id: str, order: list[str], new_photos: list[tuple[str, bytes]],
+                     originals: list[Any] | None = None) -> MyAd | None:
+    """Reorder / remove / add photos on willhaben (first = cover), then refresh the status. `originals`: the files of
+    new_photos (same order), kept as the new photos' originals (MyAd.photo_originals) for the other sites."""
+    import shutil
     from pathlib import Path
 
     from app.willhaben import insert
     files = []
     for name, data in new_photos:
-        mime = PHOTO_MIMES.get(Path(name).suffix.lower())
-        if mime is None:
-            raise insert.InsertError(t("Unsupported photo format: {name} (JPG, PNG, WebP)", name=name))
-        files.append((name, data, mime))
-    await insert.set_own_images(get_session(), ad_id, order, files)
+        name, data = _photo_ok(name, data)
+        files.append((name, data, PHOTO_MIMES[Path(name).suffix.lower()]))
+    s = get_session()
+    before = [i["reference"] for i in (await insert.get_own_images(s, await insert.get_own_ad(s, ad_id)))["advertImage"]]
+    known = originals_map(ad_id, before)
+    result = await insert.set_own_images(s, ad_id, order, files)
+    # the new photos' references: those willhaben did not have before, in the order of their "new:<i>"
+    new_refs = [i["reference"] for i in result if i.get("reference") not in before]
+    new_idx = [int(o[4:]) for o in order if o.startswith("new:")]
+    keep = _originals_dir(ad_id)
+    for ref, idx in zip(new_refs, new_idx):
+        src = (originals or [None] * len(new_photos))[idx] if idx < len(new_photos) else None
+        if src is not None and Path(src).is_file():
+            keep.mkdir(parents=True, exist_ok=True)
+            dest = keep / f"{ref.replace('/', '_')}{Path(str(src)).suffix}"
+            shutil.copyfile(src, dest)
+            known[ref] = str(dest)
+    refs = [i.get("reference") for i in result]
     with session() as db:
         row = db.get(MyAd, ad_id)
         if row:
             row.last_action = t("photos changed on willhaben {when}", when=f"{utcnow():%d.%m. %H:%M}")
+            row.photo_originals = {r: p for r, p in known.items() if r in refs} or None
             db.add(row)
             db.commit()
     try:

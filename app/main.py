@@ -2367,18 +2367,20 @@ async def myads_price(request: Request, ad_id: str, price: str = Form("")):
 @app.post("/myads/{ad_id}/photos")
 async def myads_photos_save(ad_id: str, order: list[str] = Form(default=[]),
                             photos: list[UploadFile] = File(default=[]), new_first: str = Form("")):
-    """Photos in the order shown on the edit page; new uploads go to the start or the end."""
+    """Photos in the order shown on the edit page; new uploads stand in it as "new:<i>" (placed like the others), an
+    older form without them puts them at the start or the end. Saved on willhaben, then on the other sites."""
     from app.willhaben.insert import InsertError
     files = [(p.filename or "foto.jpg", await p.read()) for p in photos if p.filename]
-    new = [f"new:{i}" for i in range(len(files))]
-    order = (new + order) if new_first else (order + new)
+    if not any(o.startswith("new:") for o in order):
+        new = [f"new:{i}" for i in range(len(files))]
+        order = (new + order) if new_first else (order + new)
     try:
         queued = my_ads.enqueue_photos(ad_id, order, files)     # background job: uploads one after another
     except InsertError as e:
         return back(f"/myads/{ad_id}/edit?msg={quote(t('Saving the photos failed: {error}', error=e), safe='')}#photos")
     if not queued:
         return back(f"/myads/{ad_id}/edit?msg={quote(t('Nothing queued: these ads are already being processed'), safe='')}#photos")
-    return back(f"/myads?ad={quote(ad_id, safe='')}&msg={quote(t('Saving the photos on willhaben in the background'), safe='')}")
+    return back(f"/myads?ad={quote(ad_id, safe='')}&msg={quote(t('Saving the photos on all sites in the background'), safe='')}")
 
 
 @app.post("/myads/bulk/{action}")

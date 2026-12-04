@@ -288,6 +288,9 @@ class MyAd(SQLModel, table=True):
     kleinanzeigen: dict[str, Any] | None = Field(default=None, sa_column=Column(JSON))  # the ad also on Kleinanzeigen
     #   (services/crosspost_kleinanzeigen.py): {id, url, state active|reserved|gone|check, category, at, checked,
     #   pending listing|submitting|reserving|activating|deleting|None, hidden_by, error}
+    # the original file of each willhaben photo ({willhaben reference: local path}): willhaben keeps only compressed
+    # copies, the other sites get these (my_ads.originals_map); new uploads on the edit page add theirs
+    photo_originals: dict[str, str] | None = Field(default=None, sa_column=Column(JSON))
 
 
 class Sale(SQLModel, table=True):
