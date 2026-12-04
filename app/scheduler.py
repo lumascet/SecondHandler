@@ -223,11 +223,15 @@ def start() -> None:
     scheduler.add_job(my_ads_svc.review_check_job, IntervalTrigger(minutes=10, jitter=60), id="new-ads-review",
                       replace_existing=True, max_instances=1, coalesce=True)   # new ads: online yet?
     from app.services import crosspost
+    # the ads also on Vinted / Kleinanzeigen: in step. The first sync 10 min after a start: an interval job's first run
+    # is an hour away otherwise, and restarts closer than that (a day of deploys, 12-04) left them unsynced for hours
     scheduler.add_job(crosspost.scheduled_sync, IntervalTrigger(hours=1, jitter=300), id="vinted-sync",
-                      replace_existing=True, max_instances=1, coalesce=True)   # the ads also on Vinted: in step
+                      replace_existing=True, max_instances=1, coalesce=True,
+                      next_run_time=datetime.now().astimezone() + timedelta(minutes=10))
     from app.services import crosspost_kleinanzeigen
     scheduler.add_job(crosspost_kleinanzeigen.scheduled_sync, IntervalTrigger(hours=1, jitter=300),
-                      id="kleinanzeigen-sync", replace_existing=True, max_instances=1, coalesce=True)  # ... and on Kleinanzeigen
+                      id="kleinanzeigen-sync", replace_existing=True, max_instances=1, coalesce=True,
+                      next_run_time=datetime.now().astimezone() + timedelta(minutes=12))
     from app.services import chat_done
     scheduler.add_job(chat_done.check_job, IntervalTrigger(minutes=30, jitter=300), id="chat-done",
                       replace_existing=True, max_instances=1, coalesce=True,   # chats Claude judges over

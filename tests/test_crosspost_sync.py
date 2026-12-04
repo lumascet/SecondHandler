@@ -119,7 +119,10 @@ async def test_photos_again_replaces_the_vinted_photos(monkeypatch, tmp_path, st
             return [71, 72]
     up = Up(item)
     monkeypatch.setattr(vl, "Upload", lambda *a, **k: up)
+    synced = []
+    monkeypatch.setattr(cp, "schedule_sync", synced.append)
     msg = await cp.refresh_photos("557")
+    assert synced == ["557"]                       # its Vinted state is read again right after
     body = up.saved[-1]["item"]
     assert msg == "2 photos replaced on Vinted" and len(up.sent) == 2
     assert body["assigned_photos"] == [{"id": 71, "orientation": 0}, {"id": 72, "orientation": 0}]

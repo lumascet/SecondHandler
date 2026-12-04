@@ -293,6 +293,7 @@ async def refresh_photos(ad_id: str) -> str:
             body = vl.edit_body({**current, "photo_ids": photo_ids}, up.session_id or vl.new_session_id())
             await up.save_item(v["id"], body)
     _set(ad_id, error=None, checked=utcnow().isoformat())
+    schedule_sync(ad_id)          # its Vinted state read again (active, hidden …): the line shows what Vinted shows
     return t("{n} photos replaced on Vinted", n=len(files))
 
 
