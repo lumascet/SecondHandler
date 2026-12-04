@@ -242,5 +242,9 @@
  "The seller is in this country": "Der Verkäufer ist in diesem Land",
  "Like your super like": "Wie dein Super-Like",
  "Like your super like: {title}": "Wie dein Super-Like: {title}",
- "Your {n} super likes cost {low}–{high} (median {median}): a maximum around the median buys what you would buy.": "Deine {n} Super-Likes kosteten {low}–{high} (Median {median}): ein Maximum um den Median kauft, was du kaufen würdest."
+ "Your {n} super likes cost {low}–{high} (median {median}): a maximum around the median buys what you would buy.": "Deine {n} Super-Likes kosteten {low}–{high} (Median {median}): ein Maximum um den Median kauft, was du kaufen würdest.",
+ "To do": "Zu tun",
+ "Nothing waits for you.": "Nichts wartet auf dich.",
+ "expired ads": "abgelaufene Anzeigen",
+ "expire in {n} days": "laufen in {n} Tagen ab"
 }

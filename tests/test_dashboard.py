@@ -462,9 +462,9 @@ def test_home_counts_expired_own_ads_within_the_cutoff(client):
             db.add(dbmod.MyAd(ad_id=f"8{n}", heading="Rad", status="expired", hidden=hidden,
                               end_date=utcnow() - timedelta(days=days)))
         db.commit()
-    assert re.search(r">2 expired<", client.get("/").text)
+    assert 'data-todo-row="expired" data-n="2"' in client.get("/").text        # under "To do" (12-04)
     set_setting("myads_expired_days", "100")
-    assert re.search(r">4 expired<", client.get("/").text)          # 90 days too; hidden never
+    assert 'data-todo-row="expired" data-n="4"' in client.get("/").text          # 90 days too; hidden never
 
 
 def test_home_counts_chats_with_a_draft_as_the_chat_list(client):
@@ -479,4 +479,4 @@ def test_home_counts_chats_with_a_draft_as_the_chat_list(client):
             db.add(dbmod.Draft(conversation_id=cid, text="Hallo", status="draft"))
         db.commit()
     page = client.get("/").text
-    assert re.search(r'href="/chats\?show=draft">\s*<div[^>]*>1</div>', page)
+    assert 'data-todo-row="drafts" data-n="1"' in page

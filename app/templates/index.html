@@ -3,58 +3,10 @@
 {% block content %}
 {{ ui.head(_("Home"), _("Last agent check {ago}", ago=last_check|ago) if last_check is defined else '') }}
 
-{# phone: two columns, the last tile (own ads with its "expired" pill) across both; wider: one row #}
-<div class="mb-6 grid grid-cols-2 gap-2.5 sm:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] sm:gap-3">
-  <a class="block rounded-box border border-base-300 bg-base-100 px-4 py-3.5 text-base-content no-underline hover:border-primary max-sm:px-3 max-sm:py-2.5" href="/hits">
-    <div class="text-[26px] leading-none max-sm:text-[22px] font-semibold tracking-tight text-primary tabular-nums">{{ stats.new_hits }}</div>
-    <div class="mt-1 text-muted max-sm:text-[13px] max-sm:leading-snug">{{ _("new hits") }}</div>
-  </a>
-  <a class="block rounded-box border border-base-300 bg-base-100 px-4 py-3.5 text-base-content no-underline hover:border-primary max-sm:px-3 max-sm:py-2.5" href="/agents">
-    <div class="text-[26px] leading-none max-sm:text-[22px] font-semibold tracking-tight tabular-nums">{{ stats.agents }}</div>
-    <div class="mt-1 text-muted max-sm:text-[13px] max-sm:leading-snug">{{ _("active search agents") }}</div>
-  </a>
-  <a class="block rounded-box border border-base-300 bg-base-100 px-4 py-3.5 text-base-content no-underline hover:border-primary max-sm:px-3 max-sm:py-2.5" href="/chats?show=unread">
-    <div class="text-[26px] leading-none max-sm:text-[22px] font-semibold tracking-tight text-primary tabular-nums">{{ stats.unread }}</div>
-    <div class="mt-1 text-muted max-sm:text-[13px] max-sm:leading-snug">{{ _("unread messages") }}</div>
-  </a>
-  <a class="block rounded-box border border-base-300 bg-base-100 px-4 py-3.5 text-base-content no-underline hover:border-primary max-sm:px-3 max-sm:py-2.5" href="/chats?show=draft">
-    <div class="text-[26px] leading-none max-sm:text-[22px] font-semibold tracking-tight tabular-nums">{{ stats.open_drafts }}</div>
-    <div class="mt-1 text-muted max-sm:text-[13px] max-sm:leading-snug">{{ _("open drafts") }}</div>
-  </a>
-  <a class="block rounded-box border border-base-300 bg-base-100 px-4 py-3.5 text-base-content no-underline hover:border-primary max-sm:col-span-2 max-sm:px-3 max-sm:py-2.5" href="/myads">
-    <div class="text-[26px] leading-none max-sm:text-[22px] font-semibold tracking-tight tabular-nums">{{ stats.myads }}</div>
-    <div class="mt-1 text-muted max-sm:text-[13px] max-sm:leading-snug">{{ _("own ads online") }}{% if stats.expired %} {{ ui.pill(_("{n} expired", n=stats.expired), 'bad', false, 'align-middle') }}{% endif %}</div>
-  </a>
-</div>
-
-{% if health %}
-{% set n_problem = health|selectattr('state', 'equalto', 'problem')|list|length %}
-{% set n_off = health|selectattr('state', 'equalto', 'off')|list|length %}
-{% set marks = {'ok': '✓', 'problem': '!', 'off': '–', 'unknown': '?'} %}
-{% set mark_tone = {'ok': 'bg-ok-soft text-success', 'problem': 'bg-bad-soft text-error'}%}
-<div class="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-  <h3>{{ _("Connections") }}</h3>
-  <small class="text-muted">{% if n_problem %}{{ _("{n} problem(s)", n=n_problem) }}{% else %}{{ _("No problems") }}{% endif %}{% if n_off %} · {{ _("{n} not set up", n=n_off) }}{% endif %}</small>
-</div>
-{# phone: one card with compact rows; wider: tile grid #}
-<div class="mb-6 flex flex-col max-sm:divide-y max-sm:divide-base-300 max-sm:overflow-hidden max-sm:rounded-box max-sm:border max-sm:border-base-300 max-sm:bg-base-100 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] sm:gap-2.5" id="connections">
-  {% for c in health %}
-  {% set el = 'a' if c.href else 'div' %}
-  <{{ el }} {% if c.href %}href="{{ c.href }}" {% endif %}class="flex min-w-0 flex-col gap-1 text-base-content no-underline max-sm:flex-row max-sm:items-center max-sm:gap-3 max-sm:px-3.5 max-sm:py-2.5 max-sm:hover:bg-hover sm:rounded-box sm:border sm:bg-base-100 sm:px-3 sm:py-2.5 sm:hover:border-primary {{ 'max-sm:bg-bad-soft sm:border-error' if c.state == 'problem' else 'sm:border-base-300' }}" data-health="{{ c.key }}" data-state="{{ c.state }}" title="{{ c.reason }}">
-    <span class="flex min-w-0 items-start gap-2 font-semibold max-sm:shrink-0 max-sm:items-center">
-      <span class="mt-px grid size-[18px] shrink-0 place-items-center rounded-full text-[11px] font-extrabold {{ mark_tone.get(c.state, 'bg-hover text-muted') }}">{{ marks[c.state] }}</span>
-      <span class="min-w-0 break-words leading-snug">{{ c.label }}</span>
-    </span>
-    <span class="pl-7 text-[12.5px] leading-snug break-words max-sm:min-w-0 max-sm:flex-1 max-sm:pl-0 max-sm:text-right {{ 'text-error' if c.state == 'problem' else 'text-muted' }}">{{ c.reason }}</span>
-  </{{ el }}>
-  {% endfor %}
-</div>
-{% endif %}
-
 {% set open_web = not auth_enabled() and public_host() %}
 {% if not session_status.logged_in or not llm_ok or open_web %}
 {# setup hints: links inside the bar #}
-<div role="status" class="mb-4 flex flex-col gap-1 rounded-[10px] bg-warn-soft px-3.5 py-2.5 text-warning">
+<div role="status" class="mb-6 flex flex-col gap-1 rounded-[10px] bg-warn-soft px-3.5 py-2.5 text-warning">
   <strong>{{ _("Setup") }}</strong>
   {% if not session_status.started %}<span>{{ _("Browser is not running.") }} {{ session_status.error or '' }} <a class="link font-semibold" href="/settings/willhaben">{{ _("Start") }}</a></span>
   {% elif not session_status.logged_in %}<span>{{ _("Not logged in to willhaben: chats and reactivation are inactive.") }} <a class="link font-semibold" href="/settings/willhaben">{{ _("Log in now") }}</a></span>{% endif %}
@@ -63,8 +15,36 @@
 </div>
 {% endif %}
 
-<div class="grid grid-cols-1 items-start gap-5 md:grid-cols-2">
-  <section class="overflow-hidden rounded-box border border-base-300 bg-base-100">
+{# the start page in a fixed order (12-04, as the ad's pane): what needs you → buying → selling → what happened →
+   connections. Each number has one place. #}
+{% set problems = (health or [])|selectattr('state', 'equalto', 'problem')|list %}
+{% set todo_n = stats.unread + stats.open_drafts + stats.expired + problems|length %}
+<section class="mb-6 overflow-hidden rounded-box border {{ 'border-primary/40' if todo_n else 'border-base-300' }} bg-base-100" data-todo>
+  <header class="flex items-center justify-between gap-2.5 border-b border-base-300 px-4 py-3 font-semibold"><h3>{{ _("To do") }}</h3>
+    {% if not todo_n %}<small class="font-normal text-muted">{{ _("Nothing waits for you.") }}</small>{% endif %}</header>
+  {% if todo_n %}
+  {% macro todo_row(key, href, n, label, tone='text-primary') %}<a href="{{ href }}" data-todo-row="{{ key }}" data-n="{{ n }}" class="flex items-center gap-3 border-b border-base-300 px-4 py-2.5 text-base-content no-underline last:border-b-0 hover:bg-hover">
+    <span class="min-w-8 text-[18px] font-semibold tabular-nums {{ tone }}">{{ n }}</span><span class="min-w-0 flex-1">{{ label }}</span>{{ ui.icon('chevron-right', 14) }}</a>{% endmacro %}
+  {% if stats.unread %}{{ todo_row('unread', '/chats?show=unread', stats.unread, _("unread messages")) }}{% endif %}
+  {% if stats.open_drafts %}{{ todo_row('drafts', '/chats?show=draft', stats.open_drafts, _("open drafts")) }}{% endif %}
+  {% if stats.expired %}{{ todo_row('expired', '/myads?show_inactive=1', stats.expired, _("expired ads"), 'text-error') }}{% endif %}
+  {% for c in problems %}<a href="{{ c.href or '#connections' }}" class="flex items-center gap-3 border-b border-base-300 px-4 py-2.5 text-base-content no-underline last:border-b-0 hover:bg-hover" data-todo-problem="{{ c.key }}">
+    <span class="grid min-w-8 place-items-start"><span class="grid size-[18px] place-items-center rounded-full bg-bad-soft text-[11px] font-extrabold text-error">!</span></span>
+    <span class="min-w-0 flex-1"><span class="font-medium">{{ c.label }}</span> <span class="text-[12.5px] text-error">{{ c.reason }}</span></span>{{ ui.icon('chevron-right', 14) }}</a>{% endfor %}
+  {% endif %}
+</section>
+<div class="grid grid-cols-1 items-start gap-6 md:grid-cols-2">
+  <div class="flex flex-col gap-3" data-home="buying">
+    {{ ui.eyebrow(_("Buying")) }}
+    <div class="grid grid-cols-2 gap-2.5">
+    <a class="block rounded-box border border-base-300 bg-base-100 px-4 py-3 text-base-content no-underline hover:border-primary max-sm:px-3 max-sm:py-2.5" href="/hits">
+      <div class="text-[24px] leading-none font-semibold tracking-tight tabular-nums text-primary max-sm:text-[21px]">{{ stats.new_hits }}</div>
+      <div class="mt-1 text-[13px] text-muted">{{ _("new hits") }}</div></a>
+    <a class="block rounded-box border border-base-300 bg-base-100 px-4 py-3 text-base-content no-underline hover:border-primary max-sm:px-3 max-sm:py-2.5" href="/agents">
+      <div class="text-[24px] leading-none font-semibold tracking-tight tabular-nums  max-sm:text-[21px]">{{ stats.agents }}</div>
+      <div class="mt-1 text-[13px] text-muted">{{ _("active search agents") }}</div></a>
+    </div>
+    <section class="overflow-hidden rounded-box border border-base-300 bg-base-100">
     <header class="flex items-center justify-between gap-2.5 border-b border-base-300 px-4 py-3 font-semibold">
       <h3>{{ _("Latest hits") }}</h3>
       <a href="/hits" class="text-[13px] whitespace-nowrap link link-primary no-underline">{{ _("All hits") }}</a>
@@ -84,21 +64,17 @@
     </a>
     {% else %}<p class="px-4 py-3.5 text-muted">{{ _("No new hits.") }}</p>{% endfor %}
   </section>
-
-  <div class="flex flex-col gap-5">
-    <section class="overflow-hidden rounded-box border border-base-300 bg-base-100" id="activity">
-      <header class="border-b border-base-300 px-4 py-3 font-semibold"><h3>{{ _("Activity") }}</h3></header>
-      {% set kinds = {'hit': _('New hit'), 'price_drop': _('Price drop'), 'saved': _('Saved ad'), 'message': _('New message'), 'auto_reply': _('Answered automatically'),
-                      'auto_reply_pending': _('Reply waiting for you'), 'ad_expiring': _('Ad expiring soon'), 'ad_expired': _('Ad expired'), 'test': _('Test'), 'health': _('Connections')} %}
-      {% for e in events %}
-      <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 border-b border-base-300 px-4 py-2" title="{{ kinds.get(e.kind, e.kind) }}">
-        {% set l = event_link(e) %}
-        <span class="min-w-0 truncate">{% if l %}<a href="{{ l.href }}"{% if l.ad %} data-ad="{{ l.ad }}"{% endif %}{% if l.external %} target="_blank" rel="noopener"{% endif %} class="text-base-content no-underline hover:underline">{{ e.message }}</a>{% else %}{{ e.message }}{% endif %}</span>
-        <span class="text-[12.5px] whitespace-nowrap text-muted tabular-nums">{{ e.ts|local('%H:%M') }}</span>
-      </div>
-      {% else %}<p class="px-4 py-3.5 text-muted">{{ _("Nothing has happened yet.") }}</p>{% endfor %}
-    </section>
-
+  </div>
+  <div class="flex flex-col gap-3" data-home="selling">
+    {{ ui.eyebrow(_("Selling")) }}
+    <div class="grid grid-cols-2 gap-2.5">
+    <a class="block rounded-box border border-base-300 bg-base-100 px-4 py-3 text-base-content no-underline hover:border-primary max-sm:px-3 max-sm:py-2.5" href="/myads">
+      <div class="text-[24px] leading-none font-semibold tracking-tight tabular-nums  max-sm:text-[21px]">{{ stats.myads }}</div>
+      <div class="mt-1 text-[13px] text-muted">{{ _("own ads online") }}</div></a>
+    <a class="block rounded-box border border-base-300 bg-base-100 px-4 py-3 text-base-content no-underline hover:border-primary max-sm:px-3 max-sm:py-2.5" href="/myads">
+      <div class="text-[24px] leading-none font-semibold tracking-tight tabular-nums {{ 'text-warning' if soon else '' }} max-sm:text-[21px]">{{ soon|length }}</div>
+      <div class="mt-1 text-[13px] text-muted">{{ _("expire in {n} days", n=5) }}</div></a>
+    </div>
     <section class="overflow-hidden rounded-box border border-base-300 bg-base-100">
       <header class="flex items-center justify-between gap-2.5 border-b border-base-300 px-4 py-3 font-semibold">
         <h3>{{ _("Expiring soon") }}</h3>
@@ -113,4 +89,44 @@
     </section>
   </div>
 </div>
+
+<div class="mt-6 flex flex-col gap-3">
+  {{ ui.eyebrow(_("What happened")) }}
+  <section class="overflow-hidden rounded-box border border-base-300 bg-base-100" id="activity">
+            {% set kinds = {'hit': _('New hit'), 'price_drop': _('Price drop'), 'saved': _('Saved ad'), 'message': _('New message'), 'auto_reply': _('Answered automatically'),
+                      'auto_reply_pending': _('Reply waiting for you'), 'ad_expiring': _('Ad expiring soon'), 'ad_expired': _('Ad expired'), 'test': _('Test'), 'health': _('Connections')} %}
+      {% for e in events %}
+      <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 border-b border-base-300 px-4 py-2" title="{{ kinds.get(e.kind, e.kind) }}">
+        {% set l = event_link(e) %}
+        <span class="min-w-0 truncate">{% if l %}<a href="{{ l.href }}"{% if l.ad %} data-ad="{{ l.ad }}"{% endif %}{% if l.external %} target="_blank" rel="noopener"{% endif %} class="text-base-content no-underline hover:underline">{{ e.message }}</a>{% else %}{{ e.message }}{% endif %}</span>
+        <span class="text-[12.5px] whitespace-nowrap text-muted tabular-nums">{{ e.ts|local('%H:%M') }}</span>
+      </div>
+      {% else %}<p class="px-4 py-3.5 text-muted">{{ _("Nothing has happened yet.") }}</p>{% endfor %}
+    </section>
+</div>
+{% if health %}
+{% set n_problem = health|selectattr('state', 'equalto', 'problem')|list|length %}
+{% set n_off = health|selectattr('state', 'equalto', 'off')|list|length %}
+{% set marks = {'ok': '✓', 'problem': '!', 'off': '–', 'unknown': '?'} %}
+{% set mark_tone = {'ok': 'bg-ok-soft text-success', 'problem': 'bg-bad-soft text-error'}%}
+<details class="group mt-6" {% if n_problem %}open{% endif %} data-connections>
+<summary class="mb-2.5 flex cursor-pointer list-none flex-wrap items-center justify-between gap-x-3 gap-y-1">
+  <h3 class="inline-flex items-center gap-1.5">{{ ui.icon('chevron-right', 14) }}{{ _("Connections") }}</h3>
+  <small class="text-muted">{% if n_problem %}{{ _("{n} problem(s)", n=n_problem) }}{% else %}{{ _("No problems") }}{% endif %}{% if n_off %} · {{ _("{n} not set up", n=n_off) }}{% endif %}</small>
+</summary>
+{# phone: one card with compact rows; wider: tile grid #}
+<div class="flex flex-col max-sm:divide-y max-sm:divide-base-300 max-sm:overflow-hidden max-sm:rounded-box max-sm:border max-sm:border-base-300 max-sm:bg-base-100 sm:grid sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] sm:gap-2.5" id="connections">
+  {% for c in health %}
+  {% set el = 'a' if c.href else 'div' %}
+  <{{ el }} {% if c.href %}href="{{ c.href }}" {% endif %}class="flex min-w-0 flex-col gap-1 text-base-content no-underline max-sm:flex-row max-sm:items-center max-sm:gap-3 max-sm:px-3.5 max-sm:py-2.5 max-sm:hover:bg-hover sm:rounded-box sm:border sm:bg-base-100 sm:px-3 sm:py-2.5 sm:hover:border-primary {{ 'max-sm:bg-bad-soft sm:border-error' if c.state == 'problem' else 'sm:border-base-300' }}" data-health="{{ c.key }}" data-state="{{ c.state }}" title="{{ c.reason }}">
+    <span class="flex min-w-0 items-start gap-2 font-semibold max-sm:shrink-0 max-sm:items-center">
+      <span class="mt-px grid size-[18px] shrink-0 place-items-center rounded-full text-[11px] font-extrabold {{ mark_tone.get(c.state, 'bg-hover text-muted') }}">{{ marks[c.state] }}</span>
+      <span class="min-w-0 break-words leading-snug">{{ c.label }}</span>
+    </span>
+    <span class="pl-7 text-[12.5px] leading-snug break-words max-sm:min-w-0 max-sm:flex-1 max-sm:pl-0 max-sm:text-right {{ 'text-error' if c.state == 'problem' else 'text-muted' }}">{{ c.reason }}</span>
+  </{{ el }}>
+  {% endfor %}
+</div>
+</details>
+{% endif %}
 {% endblock %}
