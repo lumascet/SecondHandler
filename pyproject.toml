@@ -19,6 +19,7 @@ dependencies = [
     "segno>=1.6.6",
     "curl_cffi>=0.16",
     "pillow>=11",
+    "pillow-heif>=0.18",               # HEIC/HEIF photos (iPhone) read and turned into JPEG at upload
 ]
 
 [dependency-groups]

@@ -28,6 +28,38 @@ log = logging.getLogger(__name__)
 MAX_IMAGES = 8
 MAX_IMAGE_BYTES = 15 * 1024 * 1024
 ALLOWED = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
+CONVERTED = {".heic", ".heif"}       # iPhone photos: turned into JPEG at upload (willhaben and Claude take no HEIC)
+JPEG_QUALITY = 90
+
+
+def to_jpeg(data: bytes) -> bytes | None:
+    """A HEIC/HEIF photo as JPEG, turned upright by its EXIF orientation; None when it cannot be read."""
+    import io
+
+    from PIL import Image, ImageOps
+    try:
+        from pillow_heif import register_heif_opener
+        register_heif_opener()
+        with Image.open(io.BytesIO(data)) as im:
+            im = ImageOps.exif_transpose(im).convert("RGB")
+            out = io.BytesIO()
+            im.save(out, "JPEG", quality=JPEG_QUALITY, optimize=True)
+            return out.getvalue()
+    except Exception as e:  # noqa: BLE001 - an unreadable file is skipped like any other
+        log.warning("HEIC photo not converted: %s", e)
+        return None
+
+
+def accepted(name: str | None, data: bytes) -> tuple[str, bytes] | None:
+    """(extension, bytes) of an upload the app keeps: the usual formats as they are, HEIC/HEIF as JPEG; None for
+    anything else, an empty or a too large file."""
+    ext = Path(name or "").suffix.lower()
+    if not data or len(data) > MAX_IMAGE_BYTES:
+        return None
+    if ext in CONVERTED:
+        jpg = to_jpeg(data)
+        return (".jpg", jpg) if jpg else None
+    return (ext, data) if ext in ALLOWED else None
 INSERT_URL = "https://www.willhaben.at/iad/anzeigenaufgabe"
 
 
@@ -79,11 +111,10 @@ def save_images(draft_id: int, files: list[tuple[str, bytes]]) -> list[str]:
     folder.mkdir(parents=True, exist_ok=True)
     paths = []
     for i, (name, data) in enumerate(files[:MAX_IMAGES], 1):
-        ext = Path(name or "").suffix.lower()
-        if ext not in ALLOWED or not data or len(data) > MAX_IMAGE_BYTES:
+        if (kept := accepted(name, data)) is None:
             continue
-        p = folder / f"{i:02d}{ext}"
-        p.write_bytes(data)
+        p = folder / f"{i:02d}{kept[0]}"
+        p.write_bytes(kept[1])
         paths.append(str(p))
     return paths
 

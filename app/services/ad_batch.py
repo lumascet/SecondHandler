@@ -92,14 +92,13 @@ def new_batch(notes: str) -> AdBatch:
 def add_image(batch_id: int, name: str, data: bytes) -> bool:
     """Store one uploaded photo (called per file so a big upload never sits in memory at once)."""
     b = get(batch_id)
-    ext = Path(name or "").suffix.lower()
-    if len(b.image_paths) >= MAX_BATCH_IMAGES or ext not in ad_creator.ALLOWED or not data \
-            or len(data) > ad_creator.MAX_IMAGE_BYTES:
+    kept = ad_creator.accepted(name, data) if len(b.image_paths) < MAX_BATCH_IMAGES else None
+    if kept is None:
         return False
     folder = _folder(batch_id)
     folder.mkdir(parents=True, exist_ok=True)
-    p = folder / f"{len(b.image_paths) + 1:02d}{ext}"
-    p.write_bytes(data)
+    p = folder / f"{len(b.image_paths) + 1:02d}{kept[0]}"
+    p.write_bytes(kept[1])
     _update(batch_id, image_paths=[*b.image_paths, str(p)])
     return True
 
