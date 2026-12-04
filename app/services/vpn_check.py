@@ -10,7 +10,7 @@ are regular searches: they look for a server other than the one in use, so the s
 turned on (is the new site answered by the server in use?) and a site that refuses its server or gets no answer
 (Tunnel.failed(), or a request that finds no server) start one too; the automatic ones are guarded against storms:
 AUTO_GAP_S after the last search and AUTO_PER_HOUR an hour (one that may not run yet waits: `pending`, started by
-tick(), as is one a restart cut off), and a site that started one since the last regular search waits RETRY_S (growing
+tick(); one a restart cut off is not run again), and a site that started one since the last regular search waits RETRY_S (growing
 each time) before its next one. A site still waiting at the end (no server answered it) gets the next search the same
 way (tick(), _retry()), not only the regular one hours later. One search at a time; a site switched on or off
 meanwhile joins or leaves the running one.
@@ -364,27 +364,18 @@ def site_on(pid: str) -> None:
         start("switch", by=pid, why="on")
 
 
-def _cut_off() -> dict[str, Any] | None:
-    """The stored search when the app stopped hard while it ran (no shutdown to note it as pending)."""
-    try:
-        d = json.loads(get_setting(STATE_KEY) or "null")
-    except ValueError:
-        return None
-    return d if isinstance(d, dict) and d.get("status") == "running" and isinstance(d.get("trigger"), str) else None
-
-
 async def tick() -> None:
-    """Scheduler, every minute: a pending search whose turn came, one the app's end cut off, else the regular one
-    when it is due."""
+    """Scheduler, every minute: a pending search whose turn came, else the regular one when it is due, else a waiting
+    site's retry. A search a restart cut off is not run again."""
     if running() or blocker():
         return
     st, now = vpn.conn_state(), time.time()
     if (p := pending(st)) is not None:
+        if p["trigger"] != "auto":                     # a search a restart cut off, noted before 12-04: not run again
+            vpn.update_conn(pending=None)
+            return
         if p["at"] <= now:
             start(p["trigger"], by=p["by"], why=p["why"], detail=p["detail"])
-        return
-    if (d := _cut_off()) is not None:
-        start(d["trigger"], by=str(d.get("by") or ""), why=str(d.get("why") or ""), detail=str(d.get("detail") or ""))
         return
     if now >= float(st.get("shuffled") or 0) + interval_h() * 3600:
         start("schedule")
@@ -744,11 +735,10 @@ async def _main(sh: Search) -> None:
         if sh.status == "running":
             sh.status = "interrupted"
         if not sh.discarded:
-            if sh.status in ("done", "failed", "stopped"):
+            if sh.status in ("done", "failed", "stopped", "interrupted"):
+                # a restart that cut a search off does not start it again (12-04: every deploy began with a search);
+                # the schedule goes on from here, and a site still waiting gets its next search by its own retry
                 vpn.update_conn(shuffled=sh.finished)
-            elif sh.status == "interrupted":    # a restart cut it off: the first tick runs it again
-                vpn.update_conn(pending={"at": sh.finished, "trigger": sh.trigger, "by": sh.by, "why": sh.why,
-                                         "detail": sh.detail})
             _save(sh)
         if sh.discarded and _run is sh:
             _run = None
@@ -1782,9 +1772,7 @@ def _trigger_text(sh: Search, names: dict[str, str]) -> str:
 
 
 def _pending_text(p: dict[str, Any]) -> str:
-    """Why the next search comes early: an automatic one waits for its turn, or one a restart cut off."""
-    if p["trigger"] != "auto":
-        return t("A search a restart cut off runs again.")
+    """Why the next search comes early: an automatic one waits for its turn."""
     site = dict(vpn.users()).get(p["by"], p["by"])
     if p["why"] == "none":
         return t("Brought forward: {site} found no server.", site=site)

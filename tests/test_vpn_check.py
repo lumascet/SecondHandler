@@ -1174,7 +1174,7 @@ async def test_new_configs_or_shutdown_cancel_the_search(sites, fake):
     await vpn_check.shutdown()
     await vpn.shutdown()
     assert vpn_check._run.status == "interrupted" and fake.alive() == 0
-    assert vpn_check.pending()["trigger"] == "manual"                   # it runs again after the restart
+    assert vpn_check.pending() is None                                  # not run again after the restart
 
     stored = json.loads(get_setting("vpn_test"))                        # a hard kill: stored while it ran
     stored["status"] = "running"
@@ -1183,7 +1183,9 @@ async def test_new_configs_or_shutdown_cancel_the_search(sites, fake):
     assert vpn_check.view()["summary"] == "Interrupted by a restart of the app"
 
 
-async def test_a_restart_during_a_search_runs_it_again(sites, fake):
+async def test_a_restart_during_a_search_does_not_run_it_again(sites, fake):
+    """12-04: every deploy began with a VPN search, the one the restart had cut off. Cut off it counts as over: the
+    schedule goes on from there, a waiting site gets its next search by its own retry, not at the first tick."""
     _collection(N(1), N(2), N(3))
     g = asyncio.Event()
     a, b = sites({N(1): [NO], N(2): [g, PAGE]}, {N(1): [PAGE, PAGE], N(2): [PAGE, PAGE]})
@@ -1192,28 +1194,24 @@ async def test_a_restart_during_a_search_runs_it_again(sites, fake):
     with pytest.raises(vpn.VpnWait):
         await a.search(a.keyword_search("x"))                     # refused: it waits, a search starts
     await _until(lambda: a.calls(N(2)) == 1)
-    shuffled = vpn.conn_state().get("shuffled")
     await vpn_check.shutdown()                                     # the app stops while it asks through N2
     await vpn.shutdown()
     st = vpn.conn_state()
-    assert st["shuffled"] == shuffled and vpn.paused("fake")       # not done: the schedule does not move on
-    assert (st["pending"]["trigger"], st["pending"]["by"]) == ("auto", "fake") and st["pending"]["at"] <= time.time()
+    assert st["pending"] is None and st["shuffled"] == pytest.approx(time.time(), abs=5)
     vpn.reset()                                                    # the restart
     vpn_check.reset()
-    a.factory.transports[N(2)].answers[:] = [PAGE, PAGE]
-    await vpn_check.tick()                                         # the first tick runs it again
-    sh = vpn_check._run
-    await asyncio.wait_for(sh.task, 5)
-    assert (sh.trigger, sh.by, sh.plan["servers"]) == ("auto", "fake", [N(2)]) and vpn.paused("fake") is None
+    await vpn_check.tick()                                         # the first tick: no search
+    assert vpn_check._run is None
 
-    vpn_check.reset()                                              # a hard kill: no shutdown noted it
-    vpn.update_conn(pending=None)
-    stored = json.loads(get_setting("vpn_test"))
+    stored = json.loads(get_setting("vpn_test"))                  # a hard kill: stored while it ran
     stored["status"] = "running"
     set_setting("vpn_test", json.dumps(stored))
+    vpn_check.reset()
     await vpn_check.tick()
-    assert vpn_check._run is not None and vpn_check._run.trigger == "auto"
-    await asyncio.wait_for(vpn_check._run.task, 5)
+    assert vpn_check._run is None                                  # not run again either
+    vpn.update_conn(pending={"at": time.time() - 1, "trigger": "manual", "by": "", "why": "", "detail": ""})
+    await vpn_check.tick()                                         # a cut-off one noted before 12-04: dropped
+    assert vpn_check._run is None and vpn.conn_state()["pending"] is None
 
 
 async def test_removing_configs_stops_the_processes_even_when_the_search_fails_to_stop(monkeypatch):
