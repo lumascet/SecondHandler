@@ -2161,7 +2161,8 @@ async def myads_page(request: Request, msg: str | None = None, show_hidden: bool
                   vinted_ok=site_accounts.state("vinted")["logged_in"] is not False,   # unknown: try it
                   ka_ok=crosspost_kleinanzeigen.available(), ka_ship_default=crosspost_kleinanzeigen.ship_setting(),
                   ka_ship_labels={"own": t("Own shipping"), "pickup": t("Pickup only"),
-                                  "kleinanzeigen": t("Kleinanzeigen shipping")})
+                                  "kleinanzeigen": t("Kleinanzeigen shipping")},
+                  reviewing=set(my_ads.in_review()))   # "Passiv" + fresh: in review; older: willhaben took it offline
 
 
 def _hx(request: Request) -> bool:
