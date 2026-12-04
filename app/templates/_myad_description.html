@@ -17,7 +17,7 @@
   <form method="post" action="/myads/{{ a.ad_id }}/price" x-show="edit" x-cloak class="flex items-center gap-1.5" @keydown.escape.prevent="edit = false"
         hx-post="/myads/{{ a.ad_id }}/price" hx-target="#myads-detail" hx-select="#myads-detail" hx-swap="outerHTML" hx-select-oob="#myads-rows,#flash">
     <label class="input input-sm w-32 gap-1 bg-base-200"><span class="text-muted">€</span><input name="price" x-ref="price" inputmode="decimal" value="{{ ('%.2f'|format(d.price)).rstrip('0').rstrip('.') if d.price is not none else '' }}" class="w-full text-right font-semibold" aria-label="{{ _('Price') }}"></label>
-    <button class="btn btn-primary btn-sm">{{ _("Save on willhaben") }}</button>
+    <button class="btn btn-primary btn-sm">{{ _("Save on all sites") }}</button>
     <button type="button" class="btn btn-ghost btn-sm" @click="edit = false">{{ _("Cancel") }}</button>
   </form>
   {{ ui.condition_pill(d.item_condition, d.item_condition_label, d.platform, 'self-center') }}{% if d.category_path %}<span class="text-[12.5px] text-muted">{{ d.category_path|join(' › ') }}</span>{% endif %}</div>
@@ -59,7 +59,8 @@
     {% for img in d.images %}<button type="button" @click="i = {{ loop.index0 }}" class="shrink-0 overflow-hidden rounded-md border-2 transition" :class="i === {{ loop.index0 }} ? 'border-primary' : 'border-transparent opacity-70 hover:opacity-100'" aria-label="{{ _('Photo {n} of {total}', n=loop.index, total=d.images|length) }}"><img src="{{ img }}" alt="" loading="lazy" referrerpolicy="no-referrer" class="h-14 w-[72px] object-cover"></button>{% endfor %}
   </div>
   {% endif %}
-  <small class="text-[12px] text-muted">{{ _("{n} photos · the first is the cover", n=d.images|length) }} · <a class="link link-primary no-underline" href="/myads/{{ a.ad_id }}/edit#photos" data-loading>{{ _("Change photos") }}</a></small>
+  <small class="text-[12px] text-muted">{{ _("{n} photos · the first is the cover", n=d.images|length) }} · <a class="link link-primary no-underline" href="/myads/{{ a.ad_id }}/edit#photos" data-loading>{{ _("Change photos") }}</a>
+    {%- if (a.vinted or {}).get('id') and (a.vinted or {}).get('state') in ('active', 'hidden', 'draft', 'reserved') %} · <form method="post" action="/myads/{{ a.ad_id }}/vinted/photos" hx-post="/myads/{{ a.ad_id }}/vinted/photos" class="inline"><button class="link link-primary no-underline" title="{{ _('The same photos in the same order on the other sites (Vinted), as your originals where the app has them. willhaben compresses every photo itself – its copies stay as they are.') }}" data-photos-everywhere>{{ _("Original photos to all sites") }}</button></form>{% endif %}</small>
 </div>
 {% endif %}
 <div class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-[13px]" data-myad-delivery>

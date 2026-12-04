@@ -145,3 +145,26 @@ def test_the_vinted_line_has_a_refresh_button(monkeypatch):
         assert "data-vinted-sync" in c.get("/myads?ad=2000000001").text
         c.post("/myads/2000000001/vinted/sync")
     assert asked == ["2000000001"]
+
+
+async def test_photos_to_all_sites_sits_with_the_photos(monkeypatch):
+    """The original-photos button is in the ad's photo line, not on the Vinted line; the edit page saves on all sites
+    and a saved text reaches the Vinted copy at once."""
+    from app.services import my_ads
+    from tests.test_jobs import finish_jobs
+    page = open("app/templates/_myad_description.html").read()
+    assert "data-photos-everywhere" in page and "data-photos-everywhere" not in open("app/templates/myads.html").read()
+    assert 'Save on all sites' in open("app/templates/myad_edit.html").read()
+    synced = []
+    monkeypatch.setattr(cp, "schedule_sync", synced.append)
+
+    async def edit(ad_id, heading, description, price):
+        return None
+    monkeypatch.setattr(my_ads, "edit", edit)
+    from app.db import MyAd, session
+    with session() as db:
+        db.add(MyAd(ad_id="3000000001", heading="Dock", url="x", status="active"))
+        db.commit()
+    assert my_ads.enqueue_edit("3000000001", "Dock", "Ein Dock.", 50.0)
+    await finish_jobs()
+    assert synced == ["3000000001"]                # once: every action that went through lets the copies follow

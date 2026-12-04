@@ -60,5 +60,9 @@
  "Photos not replaced: {error}": "Fotos nicht ersetzt: {error}",
  "„{title}“: photos on Vinted": "„{title}“: Fotos auf Vinted",
  "Check the state on Vinted now": "Den Stand auf Vinted jetzt prüfen",
- "No PayLivery before either: nothing to do": "Vorher auch kein PayLivery: nichts zu tun"
+ "No PayLivery before either: nothing to do": "Vorher auch kein PayLivery: nichts zu tun",
+ "Save on all sites": "Auf allen Seiten speichern",
+ "Original photos to all sites": "Originalfotos auf alle Seiten",
+ "The same photos in the same order on the other sites (Vinted), as your originals where the app has them. willhaben compresses every photo itself – its copies stay as they are.": "Dieselben Fotos in derselben Reihenfolge auf den anderen Seiten (Vinted), als deine Originale, wo die App sie hat. willhaben komprimiert jedes Foto selbst – seine Kopien bleiben, wie sie sind.",
+ "Save „{title}“ on all sites": "„{title}“ auf allen Seiten speichern"
 }

@@ -498,7 +498,7 @@ def enqueue_edit(ad_id: str, heading: str, description: str, price: float | None
         return t("Saved on willhaben – status now: {status}", status=(r.status if r else "") or "")
 
     unsaved = {"unsaved": {"heading": heading, "description": description, "price": price}}
-    jobs.submit("myads-edit", t("Save „{title}“ on willhaben", title=(heading or ad_id)[:60]), run,
+    jobs.submit("myads-edit", t("Save „{title}“ on all sites", title=(heading or ad_id)[:60]), run,
                 current=f"ad:{ad_id}", on_cancel=lambda: _unmark(ad_id, payload=unsaved), quiet=True)   # the text is kept
     return True
 

@@ -4,7 +4,7 @@
 {# twin of myad_edit.html (app/tg_bridge.py TWINS): title, text and price, the Geizhals spec sheet, Claude's revision
    with its questions, the photos – the dashboard's endpoints; Claude's proposal and the Geizhals search come back here #}
 {% block page %}
-<main data-back="/tg/myads/{{ a.ad_id }}" data-main="{{ _('Save on willhaben') }}" data-main-form="edit-form">
+<main data-back="/tg/myads/{{ a.ad_id }}" data-main="{{ _('Save on all sites') }}" data-main-form="edit-form">
 {{ m.head(_("Edit ad"), '/tg/myads/' ~ a.ad_id) }}
 <div class="wrap">
   <p class="sub" style="margin: 12px 4px 0">{{ a.heading or a.ad_id }} · {{ _("Status: {status}", status=a.status or '?') }}</p>
@@ -27,7 +27,7 @@
       <label class="sub">{{ _("Description") }}<textarea class="field" name="description" rows="12" required>{{ cur.description }}</textarea></label>
       <label class="sub">{{ _("Price (€)") }}<input class="field" name="price" id="price" inputmode="decimal" value="{{ ('%.2f'|format(cur.price)).rstrip('0').rstrip('.') if cur.price is not none else '' }}"></label>
       {% if proposal and proposal.price_estimate %}<span class="sub">{{ _("Claude estimates {price}", price=proposal.price_estimate|eur) }} <button type="button" class="chip" onclick="document.getElementById('price').value = '{{ ('%.2f'|format(proposal.price_estimate)).rstrip('0').rstrip('.') }}'">{{ _("use") }}</button></span>{% endif %}
-      <button class="mainbtn tg-hide" {% if a.pending_action %}disabled{% endif %}>{{ _("Save on willhaben") }}</button>
+      <button class="mainbtn tg-hide" {% if a.pending_action %}disabled{% endif %}>{{ _("Save on all sites") }}</button>
       <span class="sub">{{ _("Only title, description and price change; photos, category and everything else stay as they are. willhaben may check the changed ad again before it shows the new version – the status in My ads tells you.") }}</span>
     </div>
 
@@ -61,7 +61,7 @@
     <div class="sec" style="padding: 10px 14px; display: flex; flex-direction: column; gap: 8px">
       <input class="field" name="instruction" value="{{ instruction or '' }}" placeholder="{{ _('e.g. shorter, more convincing title, mention that the battery is new') }}">
       <button class="chip" formaction="/myads/{{ a.ad_id }}/edit/ai" formnovalidate data-revise>{{ ui.icon('sparkle', 13, 2) }} {{ _("Revise") }}</button>
-      <span class="sub">{{ _("Claude sees the text above, the ad's photos and your rules. Nothing is saved until you click “Save on willhaben”. Takes 10–60 seconds.") }}</span>
+      <span class="sub">{{ _("Claude sees the text above, the ad's photos and your rules. Nothing is saved until you click “Save on all sites”. Takes 10–60 seconds.") }}</span>
     </div>
   </form>
 

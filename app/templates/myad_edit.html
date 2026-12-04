@@ -36,7 +36,7 @@
         <button type="button" class="btn btn-outline btn-xs" onclick="document.getElementById('price').value = '{{ ('%.2f'|format(proposal.price_estimate)).rstrip('0').rstrip('.') }}'">{{ _("use") }}</button></p>
     {% endif %}
     {# the Geizhals spec sheet at the end of the text, like in ad creation: search, put in (replacing the one there),
-       remove – only the form changes, "Save on willhaben" sends it #}
+       remove – only the form changes, "Save on all sites" sends it #}
     {% set g = gh if gh is defined else {} %}{% set sheet = geizhals_sheet(cur.description) %}
     <fieldset class="flex flex-col gap-2 rounded-field bg-base-200 px-3.5 py-3" id="geizhals">
       <legend class="sr-only">Geizhals</legend>
@@ -63,7 +63,7 @@
       {% elif g.get('match') and not g.get('error') %}<small class="text-xs text-muted">{{ _("Spec sheet of {name} is in the text – check it, then save on willhaben.", name=g.match.name) }}</small>{% endif %}
     </fieldset>
     <div class="flex flex-wrap items-center gap-2">
-      <button class="btn btn-primary" {% if a.pending_action %}disabled{% endif %}>{{ _("Save on willhaben") }}</button>
+      <button class="btn btn-primary" {% if a.pending_action %}disabled{% endif %}>{{ _("Save on all sites") }}</button>
       <small class="text-muted">{{ _("Runs in the background – you go back to the ad right away.") }}</small>
     </div>
     <small class="text-xs text-muted">{{ _("Only title, description and price change; photos, category and everything else stay as they are. willhaben may check the changed ad again before it shows the new version – the status in My ads tells you.") }}</small>
@@ -86,7 +86,7 @@
         <button type="submit" class="btn join-item whitespace-nowrap" formaction="/myads/{{ a.ad_id }}/edit/ai" formnovalidate
                 hx-post="/myads/{{ a.ad_id }}/edit/ai" hx-target="#edit-main" hx-select="#edit-main" hx-swap="outerHTML"><span class="loading loading-spinner loading-xs hidden busy:inline-block"></span>{{ _("Revise") }}</button>
       </div>
-      <small class="text-xs text-muted">{{ _("Claude sees the text above, the ad's photos and your rules. Nothing is saved until you click “Save on willhaben”. Takes 10–60 seconds.") }}</small>
+      <small class="text-xs text-muted">{{ _("Claude sees the text above, the ad's photos and your rules. Nothing is saved until you click “Save on all sites”. Takes 10–60 seconds.") }}</small>
     </fieldset>
   </form>
   </div>
