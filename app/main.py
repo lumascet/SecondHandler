@@ -333,6 +333,22 @@ templates.env.globals.update(taste_counts=_taste_svc.counts,   # the agent's sav
 from app.services import region as _region_svc  # noqa: E402
 templates.env.globals.update(region_choices=_region_svc.choices, region_label=_region_svc.label,   # country limits
                              seller_abroad=_region_svc.abroad)    # "🇩🇪 Germany" for a seller in another country
+
+
+def _preferred_carrier() -> str:
+    """The carrier of Settings → Selling preferences by its name ("Post"), "" without one."""
+    from app.services import selling
+    from app.services.shipping_tariffs import CARRIERS
+    key = selling.shipping_preference()[0]
+    return CARRIERS[key].name if key in CARRIERS else ""
+
+
+def _offers_carrier(options: list[dict[str, Any]] | None, carrier: str) -> bool:
+    """A public ad's PayLivery options (parse.shipping_options) name this carrier ("Post" in "Post Paket S")."""
+    return any(carrier.lower() in str(o.get("name") or "").lower() for o in options or [])
+
+
+templates.env.globals.update(preferred_carrier=_preferred_carrier, offers_carrier=_offers_carrier)
 templates.env.globals.update(ad_foreign=lambda text: _translate_svc.on() and _translate_svc.foreign(text))   # the viewer's translation    # ui.ship(): shipping next to every price
 
 

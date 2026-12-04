@@ -66,6 +66,8 @@
   <span class="text-muted">{{ _("Pickup") }}</span><span>{{ d.location or d.place or _("no place given") }}</span>
   <span class="text-muted">{{ _("Delivery") }}</span>
   <span>{% if d.shipping_options %}{% for o in d.shipping_options %}<span class="block">PayLivery {{ o.name }}{% if o.point is not none %} · {{ _("pickup point {price}", price=o.point|eur) }}{% endif %}{% if o.home is not none %} · {{ _("to the door {price}", price=o.home|eur) }}{% endif %}</span>{% endfor %}<span class="block text-[12px] text-muted">{{ _("The buyer pays shipping and the buyer protection fee.") }}</span>
+      {%- set pc = preferred_carrier() %}{% if pc and not offers_carrier(d.shipping_options, pc) %}
+      <form method="post" action="/myads/{{ a.ad_id }}/paylivery" hx-post="/myads/{{ a.ad_id }}/paylivery" hx-target="#myads-detail" hx-select="#myads-detail" hx-swap="outerHTML" class="mt-1"><button class="btn btn-xs" data-paylivery-carrier title="{{ _('Your preferred carrier (Settings → Selling preferences) instead of this one') }}">{{ _("Switch to {carrier}", carrier=pc) }}</button></form>{% endif %}
     {% elif d.paylivery_enabled %}PayLivery{% else %}{{ _("pickup only (no PayLivery)") }}
       <form method="post" action="/myads/{{ a.ad_id }}/paylivery" hx-post="/myads/{{ a.ad_id }}/paylivery" hx-target="#myads-detail" hx-select="#myads-detail" hx-swap="outerHTML" class="mt-1"><button class="btn btn-xs" data-paylivery-on title="{{ _('Shipping with PayLivery on willhaben for this ad (parcel size S, or M for a large parcel)') }}">{{ _("Turn on PayLivery") }}</button></form>{% endif %}</span>
 </div>

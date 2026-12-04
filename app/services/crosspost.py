@@ -745,15 +745,23 @@ async def turn_on_paylivery(ad_id: str, *, only_as_before: bool = False) -> str:
     ad = await insert.get_own_ad(sess, ad_id)
     if not isinstance(ad, dict) or not ad.get("adId"):
         raise vl.ListingError(t("Ad not found"))
+    from app.services import selling
+    pref = selling.shipping_preference()[0]
     current = await insert.shipping_of(sess, ad)
     if current.get("paylivery"):
-        return t("PayLivery is on already")
+        if not pref or str(current.get("carrier") or "").lower() == pref.lower() or only_as_before:
+            return t("PayLivery is on already")
+        # on, with another carrier than the owner's preferred one ("Switch to Post"): set again with it
     before = await predecessor_shipping(ad_id)
     if before is None and only_as_before:
         return t("No PayLivery before either: nothing to do")
     with session() as db:
         row = db.get(MyAd, ad_id)
-    res = await insert.set_delivery(sess, ad, before or wh_shipping((row.vinted or {}).get("package") if row else None))
+    shipping = dict(before or (current if current.get("paylivery") else None)
+                    or wh_shipping((row.vinted or {}).get("package") if row else None))
+    if pref:                                          # Settings → Selling preferences: the carrier wins (12-04: Post)
+        shipping["carrier"], shipping["prefer_carrier"] = None, pref
+    res = await insert.set_delivery(sess, ad, shipping)
     opt = res.get("option") or {}
     return t("PayLivery on: {size} {carrier}", size=opt.get("size") or "", carrier=opt.get("carrier") or "").strip()
 

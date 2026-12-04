@@ -874,3 +874,46 @@ def test_a_renewal_queues_the_paylivery_check(monkeypatch):
     monkeypatch.setattr(crosspost, "enqueue_paylivery", lambda ad_id, only_as_before=False: queued.append((ad_id, only_as_before)))
     my_ads._keep_paylivery("1731")
     assert queued == [("1731", True)]
+
+
+async def test_paylivery_goes_with_the_preferred_carrier(monkeypatch):
+    """Settings → Selling preferences names Post: turning PayLivery on takes Post where willhaben offers it for the
+    size (not the cheapest, DPD), and an ad already on DPD is switched to Post."""
+    from app.willhaben import insert, session as wsession
+    set_setting("sell_carrier", "post")
+    with session() as db:
+        db.add(MyAd(ad_id="1800", heading="Dock", status="active"))
+        db.commit()
+    state = {"ship": {"handover": "pickup"}}
+    options = {"deliveryOptions": [
+        {"parcelSize": {"size": "S"}, "carrier": {"description": "dpd"}, "price": 3.49},
+        {"parcelSize": {"size": "S"}, "carrier": {"description": "Post"}, "price": 4.49}]}
+    assert insert.pick_delivery_option(options, "S", None)["carrier"]["description"] == "dpd"     # cheapest
+    sent = []
+
+    async def own(s, ad_id):
+        return {"adId": int(ad_id)}
+
+    async def shipping_of(s, ad):
+        return state["ship"]
+
+    async def set_delivery(s, ad, shipping):
+        sent.append(dict(shipping))
+        opt = (insert.pick_delivery_option(options, shipping["size"], shipping.get("prefer_carrier"))
+               or insert.pick_delivery_option(options, shipping["size"], None))
+        state["ship"] = {"handover": "both", "paylivery": True, "size": "S", "carrier": opt["carrier"]["description"]}
+        return {"option": {"size": "S", "carrier": opt["carrier"]["description"]}}
+    monkeypatch.setattr(wsession, "get_session", lambda: object())
+    monkeypatch.setattr(insert, "get_own_ad", own)
+    monkeypatch.setattr(insert, "shipping_of", shipping_of)
+    monkeypatch.setattr(insert, "set_delivery", set_delivery)
+    assert await crosspost.turn_on_paylivery("1800") == "PayLivery on: S Post"
+    assert sent[-1]["prefer_carrier"] == "post" and not sent[-1]["carrier"]
+    assert await crosspost.turn_on_paylivery("1800") == "PayLivery is on already" and len(sent) == 1
+    state["ship"] = {"handover": "both", "paylivery": True, "size": "S", "carrier": "dpd"}     # on, but DPD
+    assert await crosspost.turn_on_paylivery("1800") == "PayLivery on: S Post" and len(sent) == 2
+
+
+def test_the_pane_offers_the_switch():
+    from app.main import _offers_carrier
+    assert _offers_carrier([{"name": "Post Paket S"}], "Post") and not _offers_carrier([{"name": "dpd S"}], "Post")

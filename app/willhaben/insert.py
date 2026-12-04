@@ -603,6 +603,9 @@ async def set_delivery(s: BrowserSession, ad: dict[str, Any], shipping: dict[str
             raise InsertError("PayLivery ist für dein Konto noch nicht eingerichtet – bitte einmal auf willhaben "
                               "erledigen (Bankdaten), dann erneut versuchen")
         opt = pick_delivery_option(opts, shipping.get("size"), shipping.get("carrier"))
+        if not shipping.get("carrier") and shipping.get("prefer_carrier"):
+            # the owner's preferred carrier where willhaben offers it for this size, else the cheapest (above)
+            opt = pick_delivery_option(opts, shipping.get("size"), shipping["prefer_carrier"]) or opt
         if not opt or not opt.get("uuid"):
             sizes = sorted({(o.get("parcelSize") or {}).get("size") or "?" for o in opts.get("deliveryOptions") or []})
             raise InsertError(f"PayLivery: keine Versandoption für Größe {shipping.get('size') or '?'}"
