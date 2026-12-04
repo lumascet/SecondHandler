@@ -127,3 +127,21 @@ async def test_photos_again_replaces_the_vinted_photos(monkeypatch, tmp_path, st
     assert msg == "2 photos replaced on Vinted" and len(up.sent) == 2
     assert body["assigned_photos"] == [{"id": 71, "orientation": 0}, {"id": 72, "orientation": 0}]
     assert body["title"] == "KVM Switch" and body["description"] == "Zwei PCs, ein Monitor." and stored["error"] is None
+
+
+def test_the_vinted_line_has_a_refresh_button(monkeypatch):
+    """"Sync" on an ad's Vinted line reads its state from Vinted now, not at the next hourly sync."""
+    from fastapi.testclient import TestClient
+
+    from app.db import MyAd, session
+    from app.main import app
+    with session() as db:
+        db.add(MyAd(ad_id="2000000001", heading="KVM", url="x", status="active",
+                    vinted={"id": "91", "state": "hidden", "url": "https://www.vinted.at/items/91"}))
+        db.commit()
+    asked = []
+    monkeypatch.setattr(cp, "schedule_sync", asked.append)
+    with TestClient(app) as c:
+        assert "data-vinted-sync" in c.get("/myads?ad=2000000001").text
+        c.post("/myads/2000000001/vinted/sync")
+    assert asked == ["2000000001"]
