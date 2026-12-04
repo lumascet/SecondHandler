@@ -122,6 +122,7 @@ class Hit(SQLModel, table=True):
     buyer_fee: float | None = None       # the buyer fee the site states (Vinted's buyer protection), app/platforms/fees.py
     seller_id: str | None = None         # the seller on sites of several countries (Vinted), for seller_country
     seller_country: str | None = None    # the seller's country (ISO code) once asked (services/region.py); None = not known
+    super_match: str | None = None       # the title of a super-liked ad of its agent this hit is (taste.super_match)
     # willhaben: PayLivery on (list or ad page); "ship" alone may be the ad's handover "Versand" without it. None = not known
     paylivery: bool | None = None
     # found by an agent's first check (or a new search's): judged like a new hit but never pushed (search_agents)

@@ -227,3 +227,46 @@ def test_the_mini_app_swipes_too():
             hid = db.query(Hit).order_by(Hit.id).first().id
         assert c.post(f"/hits/{hid}/vote", data={"vote": "super"}).json()["state"] == "saved"
         assert c.get(f"/tg/hits/swipe?agent_id={aid}").text.count("data-swipe-card data-id") == 2
+
+
+async def test_a_hit_like_a_super_like_is_marked_and_pushed_first(monkeypatch):
+    """A new hit that names the same item as one of the agent's super likes (the price check's title match) is marked,
+    takes the push slot first and says so; the drawer's auto-buy names what the super likes cost."""
+    from sqlmodel import select as _select
+
+    from app import platforms
+    from app.services import search_agents
+    from app.services.search_agents import create_agent, run_agent
+    from tests.fake_platform import FakePlatform, listing
+    p = FakePlatform()
+    platforms.set_platform("fake", p)
+    try:
+        sent = []
+
+        async def notify(kind, title, text="", **kw):
+            sent.append((kind, title, text, kw.get("push", True), (kw.get("data") or {}).get("ad_id")))
+        monkeypatch.setattr(search_agents, "notify", notify)
+        monkeypatch.setattr(search_agents, "MAX_PUSH_PER_RUN", 1)
+        a = create_agent("https://fake.example/s/pi")
+        p.pages = [[]]
+        await run_agent(a.id)
+        with session() as db:
+            for n, (title, price) in enumerate([("Raspberry Pi 5 8GB", 80.0), ("Raspberry Pi 5 8GB mit Gehäuse", 95.0)]):
+                db.add(HitVote(agent_id=a.id, ad_id=f"old{n}", heading=title, price=price, liked=True, would_buy=True))
+            db.add(HitVote(agent_id=a.id, ad_id="old9", heading="Raspberry Pi 400", price=60.0, liked=True, would_buy=False))
+            db.commit()
+        assert taste.super_prices(a.id) == {"n": 2, "low": 80.0, "high": 95.0, "median": 88}
+        p.pages = [[listing("1", "Raspberry Pi 4 4GB", 40.0), listing("2", "Raspberry Pi 5 8GB neu OVP", 85.0)]]
+        await run_agent(a.id)
+        with session() as db:
+            hits = {h.ad_id: h for h in db.exec(_select(Hit).where(Hit.agent_id == a.id))}
+        assert hits["2"].super_match and not hits["1"].super_match
+        pushed = [s for s in sent if s[0] == "hit" and s[3] and s[4]]          # one ad each ("+1 more" has none)
+        assert [s[4] for s in pushed] == ["2"] and pushed[0][1].startswith("⭐")      # the one slot: the super like's
+        assert "Like your super like: Raspberry Pi 5 8GB" in pushed[0][2]
+        from app.main import app
+        with TestClient(app) as c:
+            assert "data-super-match" in c.get(f"/hits?agent_id={a.id}").text
+            assert "Your 2 super likes cost" in c.get("/agents").text
+    finally:
+        platforms.reset()

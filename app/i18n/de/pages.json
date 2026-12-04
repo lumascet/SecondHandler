@@ -236,5 +236,11 @@
  "Estonia": "Estland",
  "United Kingdom": "Vereinigtes Königreich",
  "Claude understood „{name}“ better": "Claude hat „{name}“ besser verstanden",
- "Claude proposed this by itself after your new swipes.": "Claude hat das nach deinen neuen Swipes von selbst vorgeschlagen."
+ "Claude proposed this by itself after your new swipes.": "Claude hat das nach deinen neuen Swipes von selbst vorgeschlagen.",
+ "Geizhals: new from {price}, {pct} % more incl. shipping": "Geizhals: neu ab {price}, {pct} % teurer inkl. Versand",
+ "Geizhals: new from {price}, {pct} % less incl. shipping": "Geizhals: neu ab {price}, {pct} % billiger inkl. Versand",
+ "The seller is in this country": "Der Verkäufer ist in diesem Land",
+ "Like your super like": "Wie dein Super-Like",
+ "Like your super like: {title}": "Wie dein Super-Like: {title}",
+ "Your {n} super likes cost {low}–{high} (median {median}): a maximum around the median buys what you would buy.": "Deine {n} Super-Likes kosteten {low}–{high} (Median {median}): ein Maximum um den Median kauft, was du kaufen würdest."
 }

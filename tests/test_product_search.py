@@ -150,6 +150,9 @@ class FakeClaude:
             if self.fail_photos:
                 raise LLMError("photo timeout")
             return LLMResult(data=copy.deepcopy(self.photos or {"results": []}), model=self.model)
+        if schema is ps.SUMMARY_SCHEMA:                    # the overall note of a search ranked in several batches
+            return LLMResult(data={"note": "Gesamtbild: " + str(prompt.count("\n- ")) + " Angebote gelesen."},
+                             model=self.model)
         assert schema is SEARCH_RANK_SCHEMA
         if self.fail_rank:
             raise LLMError("overloaded")
@@ -1251,7 +1254,10 @@ async def test_every_candidate_is_ranked_in_batches_and_shown_as_they_come(wh, c
     assert all("Beschreibung der Person" in c["system"] and "Beschreibung der Person" not in c["prompt"] for c in ranks)
     assert row.passed and not {r["ad_id"] for r in row.results} & {p["ad_id"] for p in row.passed}
     assert [r["fit"] for r in row.results] == sorted((r["fit"] for r in row.results), reverse=True)
-    assert row.note is None             # each batch's note speaks of its part only ("only three fit"): not the search's
+    # each batch's note speaks of its part only ("only three fit"): the search's note is one call over the results
+    summaries = [c for c in claude.calls if c["schema"] is ps.SUMMARY_SCHEMA]
+    assert len(summaries) == 1 and row.note == f"Gesamtbild: {len(row.results)} Angebote gelesen."
+    assert "Beste Angebote" in summaries[0]["prompt"] and "Gute Auswahl" not in (row.note or "")
 
 
 async def test_each_search_pages_up_to_the_chosen_number_per_site(wh, claude, monkeypatch):

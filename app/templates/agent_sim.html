@@ -34,6 +34,13 @@
         <label class="flex flex-col gap-1.5"><span class="text-[12.5px] text-muted">{{ _("Pickup only within (km)") }}</span>
           <input type="number" name="max_km" min="1" max="1000" value="{{ settings.max_km or '' }}" placeholder="{{ _('the setting for all agents') }}" class="input w-full bg-base-200"></label>
       </div>
+      {# shipping and countries, as in the agent's settings (search_agents.shipping_passes / country_passes) #}
+      <div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2" data-sim-shipping>
+        <label class="flex items-center gap-2 text-[13.5px]"><input type="checkbox" name="price_with_shipping" {% if settings.price_with_shipping %}checked{% endif %} class="checkbox checkbox-primary checkbox-sm">{{ _("Price incl. shipping (when the ad ships and its shipping is known)") }}</label>
+        <label class="flex flex-col gap-1.5"><span class="text-[12.5px] text-muted">{{ _("Maximum shipping in euros") }}</span>
+          <input type="text" inputmode="decimal" name="max_shipping" value="{{ ('%.2f'|format(settings.max_shipping)).rstrip('0').rstrip('.') if settings.max_shipping is not none else '' }}" placeholder="{{ _('no limit') }}" class="input w-full bg-base-200"></label>
+      </div>
+      {{ ui.countries(settings.countries, region_choices(), region_label(settings.countries)) }}
       {# auto-buy (app/services/auto_buy.py): which hits it would buy – simulated only, nothing is bought #}
       <div class="grid grid-cols-1 items-end gap-3 sm:grid-cols-2" data-sim-auto-buy>
         <label class="flex items-center gap-2 text-[13.5px]"><input type="checkbox" name="auto_buy" {% if settings.auto_buy %}checked{% endif %} class="checkbox checkbox-primary checkbox-sm">{{ _("Buy automatically") }}</label>

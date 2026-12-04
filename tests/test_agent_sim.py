@@ -94,6 +94,32 @@ async def test_replay_rules_without_claude(agent):
     assert not out["1"]["sim"]["push"] and out["1"]["sim"]["reasons"] and out["2"]["sim"]["push"]
 
 
+async def test_replay_with_shipping_and_countries(agent):
+    """The agent's shipping and country settings judge in the simulator too: a shipping limit, the price incl.
+    shipping for the Geizhals rule, a seller from another country."""
+    gh = {"name": "Echo Show 8", "price_from": 100.0}
+    _hit(agent, 1, "Echo Show 8", "new", price=45.0, shipping_price=4.0, shipping="ship", geizhals=gh)
+    _hit(agent, 2, "Echo Show 8", "new", price=45.0, shipping_price=9.0, shipping="ship", geizhals=gh)
+    _hit(agent, 3, "Echo Show 8", "new", price=40.0, seller_id="9", seller_country="DE", geizhals=gh)
+    base = {**agent_sim.settings_of(agent), "screen": False}
+    assert base["price_with_shipping"] is False and base["max_shipping"] is None and base["countries"] is None
+
+    async def push(**kw):
+        return {r["ad_id"]: r["sim"]["push"] for r in await agent_sim._replay(agent.id, {**base, **kw}, 30, "all")}
+    assert await push() == {"1": True, "2": True, "3": True}
+    assert await push(max_shipping=5.0) == {"1": True, "2": False, "3": True}
+    assert await push(geizhals_pct=50, price_with_shipping=True) == {"1": True, "2": False, "3": True}   # 54 € is > 50 %
+    assert await push(countries=["AT"]) == {"1": True, "2": True, "3": False}
+
+
+def test_the_form_reads_shipping_and_countries():
+    from starlette.datastructures import FormData
+    form = FormData([("price_with_shipping", "on"), ("max_shipping", "0"), ("countries", "DE"), ("countries", "AT")])
+    st = agent_sim.parse_settings(form)
+    assert st["price_with_shipping"] is True and st["max_shipping"] == 0.0 and st["countries"] == ["AT", "DE"]
+    assert agent_sim.parse_settings(FormData([]))["max_shipping"] is None
+
+
 async def test_replay_says_which_hits_auto_buy_would_buy(agent):
     """With auto-buy in the simulated settings each hit that would be a hit says whether it would be bought (the
     estimated total incl. shipping and buyer protection within the maximum) or why not; nothing is bought."""

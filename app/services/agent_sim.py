@@ -23,14 +23,14 @@ from sqlmodel import Field, SQLModel, col, select
 from app.db import EventLog, Hit, SearchAgent, session, utcnow
 from app.i18n import LANGS, background_lang, t
 from app.llm.base import LLMError, get_backend
-from app.services import auto_buy, screening
+from app.services import auto_buy, region, screening
 
 log = logging.getLogger(__name__)
 
 SCOPES = (30, 50, 100)              # how many recent hits a replay judges
 TEST_COUNTS = (5, 10, 15)           # how many ads Claude invents
 SETTING_KEYS = ("screen", "screen_brief", "screen_min", "screen_hide", "geizhals_pct", "geizhals_level",
-                "geizhals_check", "max_km", "auto_buy", "auto_buy_max")
+                "geizhals_check", "max_km", "auto_buy", "auto_buy_max", "price_with_shipping", "max_shipping", "countries")
 # what an invented ad is meant to test (the expected verdict follows from it)
 TEST_KINDS = ("bargain", "fair_price", "overpriced", "wrong_product", "accessory_only", "wrong_variant", "defective",
               "search_or_swap", "scam_suspect", "misses_requirement", "bundle_only")
@@ -61,7 +61,9 @@ def settings_of(agent: SearchAgent) -> dict[str, Any]:
             "screen_hide": sorted(screening.hide_set(agent)) if hide is not None else sorted(screening.DEFAULT_HIDE),
             "geizhals_pct": agent.geizhals_pct, "geizhals_level": agent.geizhals_level,
             "geizhals_check": bool(agent.geizhals_check), "max_km": agent.max_km,
-            "auto_buy": bool(agent.auto_buy), "auto_buy_max": agent.auto_buy_max}
+            "auto_buy": bool(agent.auto_buy), "auto_buy_max": agent.auto_buy_max,
+            "price_with_shipping": bool(agent.price_with_shipping), "max_shipping": agent.max_shipping,
+            "countries": agent.countries}
 
 
 def parse_settings(form: Any) -> dict[str, Any]:
@@ -75,6 +77,12 @@ def parse_settings(form: Any) -> dict[str, Any]:
             return round(float(raw), 2) if raw and float(raw) > 0 else None
         except ValueError:
             return None
+    def shipping_cap() -> float | None:           # 0 is a limit too (free shipping only); empty: none
+        raw = str(form.get("max_shipping") or "").strip().replace("€", "").replace(",", ".")
+        try:
+            return round(min(float(raw), 1000.0), 2) if raw and float(raw) >= 0 else None
+        except ValueError:
+            return None
     rule = str(form.get("gh_rule") or "")
     return {"screen": bool(form.get("screen")), "screen_brief": str(form.get("screen_brief") or "").strip(),
             "screen_min": str(form.get("screen_min") or "match") if str(form.get("screen_min") or "") in screening.MIN_RANK
@@ -83,7 +91,9 @@ def parse_settings(form: Any) -> dict[str, Any]:
             "geizhals_pct": num("geizhals_pct") if rule == "pct" else None,
             "geizhals_level": rule if rule and rule != "pct" else None,
             "geizhals_check": bool(form.get("geizhals_check")), "max_km": num("max_km"),
-            "auto_buy": bool(form.get("auto_buy")), "auto_buy_max": money("auto_buy_max")}
+            "auto_buy": bool(form.get("auto_buy")), "auto_buy_max": money("auto_buy_max"),
+            "price_with_shipping": bool(form.get("price_with_shipping")), "max_shipping": shipping_cap(),
+            "countries": region.normalize(form.getlist("countries"))}
 
 
 def as_agent(agent: SearchAgent, settings: dict[str, Any]) -> SearchAgent:

@@ -47,6 +47,17 @@ def name(code: str | None) -> str:
     return t(dict(COUNTRIES).get(str(code or "").upper(), str(code or "?")))
 
 
+def flag(code: str | None) -> str:
+    """The country's flag emoji ("DE" -> 🇩🇪); "" without a two-letter code."""
+    c = str(code or "").upper()
+    return "".join(chr(0x1F1E6 + ord(x) - 65) for x in c) if len(c) == 2 and c.isalpha() else ""
+
+
+def abroad(code: str | None, home: str = "AT") -> str:
+    """"🇩🇪 Germany" for a seller in another country than `home`; "" for home or unknown (cards, push lines)."""
+    return f"{flag(code)} {name(code)}" if code and code.upper() != home else ""
+
+
 def choices() -> list[tuple[str, str]]:
     return [(c, t(n)) for c, n in COUNTRIES]
 

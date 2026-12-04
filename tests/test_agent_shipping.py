@@ -110,3 +110,16 @@ def test_both_forms_save_it_and_another_form_leaves_it(fake):
             row = db.get(SearchAgent, a.id)
             assert not row.price_with_shipping and row.max_shipping is None
         assert 'name="max_shipping"' in c.get("/agents").text and 'name="max_shipping"' in c.get(f"/tg/agents/{a.id}").text
+
+
+def test_the_push_says_what_the_rule_judged():
+    """With "price incl. shipping" the push's Geizhals line and the HA data compare item + shipping, and say so; the
+    hit cards (no agent) keep the item price."""
+    from app.services.search_agents import _geizhals_data, _geizhals_line, geizhals_below_pct
+    h = _hit(340.0, 15.0, "ship")                       # 355 € with shipping, new 500 €
+    plain, with_ship = _agent(geizhals_pct=20), _agent(geizhals_pct=20, price_with_shipping=True)
+    assert geizhals_below_pct(h) == 32 and geizhals_below_pct(h, with_ship) == 29
+    assert _geizhals_line(h, plain).strip() == "Geizhals: new from 500 €, 32 % less"
+    assert _geizhals_line(h, with_ship).strip() == "Geizhals: new from 500 €, 29 % less incl. shipping"
+    assert _geizhals_data(h, with_ship) == {"geizhals_price": 500.0, "geizhals_below_pct": 29, "geizhals_incl_shipping": True}
+    assert "incl. shipping" not in _geizhals_line(_hit(340.0, None, "pickup"), with_ship)    # pickup: the item alone

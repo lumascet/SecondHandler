@@ -142,6 +142,7 @@
           <div class="border-t border-base-300 py-2.5" x-data="{ ab: {{ 'true' if a.auto_buy else 'false' }} }" data-auto-buy>
             <input type="hidden" name="auto_buy_shown" value="1">
             {{ ui.switch_row(_("Buy automatically"), _("A hit that passes this agent and costs at most the maximum (item, shipping and buyer protection) is bought with willhaben PayLivery's “buy now” – after a 2-minute countdown that Telegram's Cancel button stops. You approve 3-D Secure in your bank app. Vinted: not yet."), a.auto_buy, 'name="auto_buy_on" x-model="ab"') }}
+            {% set sp = taste_super_prices(a.id) %}{% if sp %}<p x-show="ab" x-cloak class="mt-1.5 text-[12.5px] text-muted" data-super-prices>{{ _("Your {n} super likes cost {low}–{high} (median {median}): a maximum around the median buys what you would buy.", n=sp.n, low=sp.low|eur, high=sp.high|eur, median=sp.median|eur) }}</p>{% endif %}
             <label x-show="ab" x-cloak class="mt-2 flex items-center gap-2 text-[13px]"><span>{{ _("at most") }}</span><input type="text" inputmode="decimal" name="auto_buy_max" value="{{ ('%.2f'|format(a.auto_buy_max)).rstrip('0').rstrip('.') if a.auto_buy_max else '' }}" placeholder="€" class="input input-sm w-24 bg-base-200" aria-label="{{ _('Maximum for auto-buy in euros') }}"><span>€ {{ _("incl. shipping and buyer protection") }}</span></label>
           </div>
           {# Searches: each search term once (it runs on every ticked site; × removes it everywhere), the searches without

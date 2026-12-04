@@ -328,9 +328,11 @@ templates.env.globals.update(buyer_fee_line=_fees.ad_fee)   # the buyer fee in t
 templates.env.globals.update(shipping_label=_shipping_info.label_of)
 templates.env.globals.update(vinted_offer_card=_vinted_offers_svc.card)   # a Vinted chat's price steps
 templates.env.globals.update(taste_counts=_taste_svc.counts,   # the agent's saved / discarded hits (swipes)
-                             taste_pending=_taste_svc.pending)    # a proposal Claude made by itself
+                             taste_pending=_taste_svc.pending,    # a proposal Claude made by itself
+                             taste_super_prices=_taste_svc.super_prices)   # what the super-liked ads cost
 from app.services import region as _region_svc  # noqa: E402
-templates.env.globals.update(region_choices=_region_svc.choices, region_label=_region_svc.label)   # country limits
+templates.env.globals.update(region_choices=_region_svc.choices, region_label=_region_svc.label,   # country limits
+                             seller_abroad=_region_svc.abroad)    # "🇩🇪 Germany" for a seller in another country
 templates.env.globals.update(ad_foreign=lambda text: _translate_svc.on() and _translate_svc.foreign(text))   # the viewer's translation    # ui.ship(): shipping next to every price
 
 
@@ -2845,6 +2847,10 @@ async def new_ad_create(notes: str = Form(""), photos: list[UploadFile] = File(d
         return back("/new-ad")
     draft = ad_creator.enqueue_create(notes, files, also={"kleinanzeigen": _ticked(kleinanzeigen),
                                                           "auto_publish": _ticked(auto_publish)})
+    # a photo that could not be kept (another format, unreadable, too large) is said, not dropped silently
+    if skipped := min(len(files), ad_creator.MAX_IMAGES) - len(draft.image_paths or []):
+        msg = t("{n} photos could not be used (JPG, PNG, WebP, GIF or HEIC up to 15 MB)", n=skipped)
+        return back(f"/new-ad/{draft.id}?msg={quote(msg, safe='')}")
     return back(f"/new-ad/{draft.id}")
 
 

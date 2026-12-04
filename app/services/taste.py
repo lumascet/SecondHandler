@@ -232,3 +232,58 @@ async def propose_if_due(agent_id: int) -> dict[str, Any] | None:
     finally:
         _proposing.discard(agent_id)
 
+
+# ------------------------------------------------------------------ super likes as a signal
+SUPER_KEEP = 40             # the latest super likes of an agent compared with its new hits
+
+
+def super_likes(agent_id: int, limit: int = SUPER_KEEP) -> list[HitVote]:
+    """The agent's super likes (would buy), newest first."""
+    with session() as db:
+        return list(db.exec(select(HitVote).where(HitVote.agent_id == agent_id, HitVote.liked == True,  # noqa: E712
+                                                  HitVote.would_buy == True)  # noqa: E712
+                            .order_by(col(HitVote.created_at).desc()).limit(limit)))
+
+
+def super_match(heading: str | None, likes: list[HitVote]) -> HitVote | None:
+    """The super-liked ad this title names the same item as (the price check's title match, MATCH_MIN), the closest."""
+    from app.services import deals
+
+    if not heading or not likes:
+        return None
+    best, score = None, 0.0
+    for v in likes:
+        s = deals.TitleMatch(v.heading).score(heading)
+        if s >= deals.MATCH_MIN and s > score:
+            best, score = v, s
+    return best
+
+
+def mark_super(agent_id: int, hits: list[Hit]) -> list[Hit]:
+    """New hits that are the same item as one of the agent's super likes get Hit.super_match (stored); returns them."""
+    likes = super_likes(agent_id)
+    if not likes:
+        return []
+    marked = []
+    with session() as db:
+        for h in hits:
+            v = super_match(h.heading, [x for x in likes if x.ad_id != h.ad_id])
+            if v is None:
+                continue
+            h.super_match = v.heading[:200]
+            if (row := db.get(Hit, h.id)) is not None:
+                row.super_match = h.super_match
+                db.add(row)
+            marked.append(h)
+        db.commit()
+    return marked
+
+
+def super_prices(agent_id: int) -> dict[str, Any] | None:
+    """What the agent's super-liked ads cost: {n, low, high, median} – a hint for its auto-buy maximum; None without."""
+    import statistics
+    prices = sorted(v.price for v in super_likes(agent_id) if v.price)
+    if not prices:
+        return None
+    return {"n": len(prices), "low": prices[0], "high": prices[-1], "median": round(statistics.median(prices))}
+

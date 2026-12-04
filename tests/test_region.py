@@ -135,3 +135,25 @@ def test_the_forms_save_the_countries():
         c.post(f"/agents/{a.id}/edit", data={**form, "countries_shown": "1"})   # none ticked: all countries
         with session() as db:
             assert db.get(SearchAgent, a.id).countries is None
+
+
+def test_a_foreign_seller_shows_with_the_flag():
+    assert region.flag("DE") == "🇩🇪" and region.flag("") == "" and region.flag("1") == ""
+    assert region.abroad("DE") == "🇩🇪 Germany" and region.abroad("AT") == "" and region.abroad(None) == ""
+    from app.services.search_agents import _hit_text
+    h = Hit(agent_id=1, ad_id="1", heading="Echo Show 8", url="x", location=None, seller_country="IT")
+    assert _hit_text(h).startswith("Echo Show 8 (🇮🇹 Italy)")
+
+
+async def test_pushed_hits_get_their_sellers_country_without_a_limit(multi_site):
+    """Without a country limit the sellers of the hits about to be pushed are asked too (once each): the card and the
+    push say where a seller is."""
+    p, sent = multi_site
+    a = create_agent("https://fake.example/s/rad")
+    p.pages = [[]]
+    await run_agent(a.id)
+    p.pages = [[listing("1", "Rad", 100.0, seller_id="9")]]
+    await run_agent(a.id)
+    with session() as db:
+        h = db.exec(select(Hit).where(Hit.agent_id == a.id)).one()
+    assert h.state == "new" and h.seller_country == "DE"

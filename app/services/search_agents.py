@@ -857,9 +857,13 @@ async def _run_agent(agent_id: int) -> RunResult:
         return f"{_site(pid).name} · {name}" if multi else name
 
     if notify_new and res.new:
+        from app.services import taste
+        supers = {h.id for h in taste.mark_super(agent_id, res.new)}    # the same item as a super like: pushed first
         good = [h.id for h in res.new if passes(agent, h) and not _unjudged(agent, h, asked)]
+        good.sort(key=lambda i: i not in supers)
         pushed = set(good[:MAX_PUSH_PER_RUN])
         await _shipping_pages([h for h in res.new if h.id in pushed])   # the push names the shipping
+        await fill_countries([h for h in res.new if h.id in pushed])    # and a seller abroad (Vinted, asked once each)
         # with the shipping now known, the price rules incl. shipping and the shipping limit judge again
         new_by_id = {h.id: h for h in res.new}
         good = [i for i in good if i not in pushed or passes(agent, new_by_id[i])]
@@ -870,11 +874,12 @@ async def _run_agent(agent_id: int) -> RunResult:
                   and h.site_status not in ("gone", "sold", "expired")}
         for h in res.new:
             if h.id in pushed or h.id not in good:   # rejected hits: HA event only, no push
-                await notify("hit", _scam_prefix(h) + f"{label(h.platform)}: {h.price_display or ''}{_ship_suffix(h)}".strip(" :"),
-                             _hit_text(h), url=h.url, image=h.image_url, push=h.id in pushed, tag=hit_tag(h),
+                await notify("hit", _scam_prefix(h) + ("⭐ " if h.super_match else "")
+                             + f"{label(h.platform)}: {h.price_display or ''}{_ship_suffix(h)}".strip(" :"),
+                             _hit_text(h, agent), url=h.url, image=h.image_url, push=h.id in pushed, tag=hit_tag(h),
                              data={"agent": name, "platform": h.platform, "ad_id": h.ad_id, "ref": ad_ref(h.platform, h.ad_id),
                                    "price": h.price, "location": h.location, "shipping_price": h.shipping_price,
-                                   "shipping": h.shipping, **_screen_data(h), **_scam_data(h), **_geizhals_data(h)})
+                                   "shipping": h.shipping, **_screen_data(h), **_scam_data(h), **_geizhals_data(h, agent)})
         if auto_buy.enabled(agent):       # the passing hits: bought after a countdown (Telegram can cancel it)
             await auto_buy.consider(agent, [h for h in res.new if h.id in good])
         if len(good) > MAX_PUSH_PER_RUN:
@@ -891,11 +896,11 @@ async def _run_agent(agent_id: int) -> RunResult:
             await notify("price_drop", _scam_prefix(h) + t("{name}: price dropped", name=label(h.platform)),
                          f"{h.heading}: {h.old_price:g} → {h.price:g} {_site(h.platform).currency}{_ship_suffix(h)}"
                          + _scam_line(h)
-                         + _geizhals_line(h) + _screen_line(h), url=h.url, image=h.image_url, tag=hit_tag(h),
+                         + _geizhals_line(h, agent) + _screen_line(h), url=h.url, image=h.image_url, tag=hit_tag(h),
                          push=passes(agent, h) and not _unjudged(agent, h, asked),
                          data={"agent": name, "platform": h.platform, "ad_id": h.ad_id, "ref": ad_ref(h.platform, h.ad_id),
                                "price": h.price, "old_price": h.old_price, **_screen_data(h), **_scam_data(h),
-                               **_geizhals_data(h)})
+                               **_geizhals_data(h, agent)})
     return res
 
 
@@ -1269,35 +1274,50 @@ def _ship_suffix(h: Hit) -> str:
     return f" · {text}" if text else ""
 
 
-def _hit_text(h: Hit) -> str:
-    return f"{h.heading} ({h.location or '?'})" + _scam_line(h) + _geizhals_line(h) + _screen_line(h)
+def _hit_text(h: Hit, agent: SearchAgent | None = None) -> str:
+    place = ", ".join(x for x in (h.location, region.abroad(h.seller_country)) if x) or "?"
+    like = ("\n" + t("Like your super like: {title}", title=h.super_match[:80])) if h.super_match else ""
+    return f"{h.heading} ({place})" + like + _scam_line(h) + _geizhals_line(h, agent) + _screen_line(h)
 
 
-def geizhals_below_pct(h: Hit) -> int | None:
+def geizhals_below_pct(h: Hit, agent: SearchAgent | None = None) -> int | None:
     """How many % the hit is below its Geizhals new price (negative: above); None without both prices. Whole % rounded
     down, so it shows the rule's X % exactly when the hit keeps the rule (29.6 % below is 29, not 30) and an ad dearer
-    than new is at least 1 % more, never 0 % less."""
-    cents = _geizhals_cents(h)
+    than new is at least 1 % more, never 0 % less. With `agent`: the price its rule compares (judged_price: with
+    "price incl. shipping" item + shipping), so a push says what the rule judged."""
+    cents = _geizhals_cents(h, judged_price(agent, h) if agent is not None else None)
     if cents is None:
         return None
     price, new_price = cents
     return (new_price - price) * 100 // new_price
 
 
-def _geizhals_line(h: Hit) -> str:
-    pct = geizhals_below_pct(h)
+def _with_shipping(h: Hit, agent: SearchAgent | None) -> bool:
+    """The agent's price rule compares item + shipping for this hit (its shipping known)."""
+    return agent is not None and judged_price(agent, h) != h.price
+
+
+def _geizhals_line(h: Hit, agent: SearchAgent | None = None) -> str:
+    pct = geizhals_below_pct(h, agent)
     if pct is None:
         return ""
     price = f"{h.geizhals['price_from']:g} €"
+    if _with_shipping(h, agent):
+        if pct < 0:
+            return "\n" + t("Geizhals: new from {price}, {pct} % more incl. shipping", price=price, pct=-pct)
+        return "\n" + t("Geizhals: new from {price}, {pct} % less incl. shipping", price=price, pct=pct)
     if pct < 0:
         return "\n" + t("Geizhals: new from {price}, {pct} % more", price=price, pct=-pct)
     return "\n" + t("Geizhals: new from {price}, {pct} % less", price=price, pct=pct)
 
 
-def _geizhals_data(h: Hit) -> dict:
-    """The Geizhals comparison in the HA event."""
-    pct = geizhals_below_pct(h)
-    return {} if pct is None else {"geizhals_price": h.geizhals["price_from"], "geizhals_below_pct": pct}
+def _geizhals_data(h: Hit, agent: SearchAgent | None = None) -> dict:
+    """The Geizhals comparison in the HA event (with the agent's "price incl. shipping": item + shipping)."""
+    pct = geizhals_below_pct(h, agent)
+    if pct is None:
+        return {}
+    return {"geizhals_price": h.geizhals["price_from"], "geizhals_below_pct": pct,
+            **({"geizhals_incl_shipping": True} if _with_shipping(h, agent) else {})}
 
 
 def _screen_data(h: Hit) -> dict:

@@ -166,11 +166,14 @@
       {% if h.state == 'filtered' %}{% set why = held_back_reasons(agents.get(h.agent_id), h) %}{% if why %}<p class="m-0 text-[12.5px] leading-snug text-warning" data-held-back>{{ _("Held back: {why}", why=why|join(' · ')) }}</p>{% endif %}{% endif %}
       {% set scam_w = scam_warnings(h.scam_flags) %}{% if scam_w %}
       {{ ui.pill(scam_w|map(attribute='label')|join(' · '), 'bad', false, 'self-start h-auto whitespace-normal rounded-md py-0.5', _('Scam check (rules, no AI)')) }}{% endif %}
+      {# the same item as one of the agent's super likes (taste.mark_super) #}
+      {% if h.super_match %}<span data-super-match>{{ ui.pill('★ ' ~ _("Like your super like"), 'warn', false, 'self-start', h.super_match) }}</span>{% endif %}
       {# where, from which agent, when – one muted line (only the parts there are); then the site's status #}
       {% set km = hit_km(h, home) %}{% set far = agents.get(h.agent_id) and agents[h.agent_id].max_km and km is not none and km > agents[h.agent_id].max_km and h.shipping != 'ship' and h.shipping_price is none %}
       <div class="mt-auto text-[12px] leading-snug text-muted" data-hit-meta>
         {%- set sep = joiner(' · ') %}
         {%- if h.location or h.postcode %}{{ sep() }}<span data-hit-place>{{ h.location or h.postcode }}{% if h.postcode and h.location and h.postcode not in h.location %} ({{ h.postcode }}){% endif %}</span>{% endif %}
+        {%- if seller_abroad(h.seller_country) %}{{ sep() }}<span data-seller-country title="{{ _('The seller is in this country') }}">{{ seller_abroad(h.seller_country) }}</span>{% endif %}
         {%- if km is not none %}{{ sep() }}<span data-km class="{{ 'text-warning' if far else '' }}">{{ _("{n} km", n=km|round|int) }}</span>{% endif %}
         {%- if h.is_private == false %}{{ sep() }}<span>{{ _("dealer") }}</span>{% endif %}
         {{- sep() }}<span data-hit-when><span data-found{% if view.sort in ('newest', 'oldest') %} class="font-medium text-base-content"{% endif %} title="{{ (_('published {ago}', ago=h.published_at|ago) ~ ' · ') if h.published_at else '' }}{{ _('found {ago}', ago=h.first_seen_at|ago) }}">{{ _("found {ago}", ago=h.first_seen_at|ago) }}</span>{% if h.bumped_count %} · {{ _("bumped {n}×", n=h.bumped_count) }}{% endif %}</span>

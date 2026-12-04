@@ -102,7 +102,7 @@
           {% set scam_w = scam_warnings(h.scam_flags) %}{% if scam_w %}<span class="pill bad" style="align-self: flex-start; white-space: normal">{{ scam_w|map(attribute='label')|join(' · ') }}</span>{% endif %}
           {% if h.state == 'filtered' %}{% set why = held_back_reasons(agent, h) %}{% if why %}<span class="t-warn" style="font-size: 12.5px" data-held-back>{{ _("Held back: {why}", why=why|join(' · ')) }}</span>{% endif %}{% endif %}
           {% set km = hit_km(h, home) %}
-          <span class="sub trunc">{%- set sep = joiner(' · ') %}{% if agent %}{{ sep() }}{{ agent.name }}{% endif %}{% if h.location %}{{ sep() }}{{ h.location }}{% endif %}{% if km is not none %}{{ sep() }}{{ _("{n} km", n=km|round|int) }}{% endif %}{% if h.is_private == false %}{{ sep() }}{{ _("dealer") }}{% endif %}</span>
+          <span class="sub trunc">{%- set sep = joiner(' · ') %}{% if agent %}{{ sep() }}{{ agent.name }}{% endif %}{% if h.super_match %}{{ sep() }}★ {{ _("Like your super like") }}{% endif %}{% if h.location %}{{ sep() }}{{ h.location }}{% endif %}{% if seller_abroad(h.seller_country) %}{{ sep() }}{{ seller_abroad(h.seller_country) }}{% endif %}{% if km is not none %}{{ sep() }}{{ _("{n} km", n=km|round|int) }}{% endif %}{% if h.is_private == false %}{{ sep() }}{{ _("dealer") }}{% endif %}</span>
           <span class="sub">{{ _("found {ago}", ago=h.first_seen_at|ago) }}{% if h.published_at %} · {{ _("published {ago}", ago=h.published_at|ago) }}{% endif %}</span>
         </span>
       </a>
