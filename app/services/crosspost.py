@@ -711,9 +711,29 @@ def wh_shipping(package_size_id: Any) -> dict[str, Any]:
             "carrier": None}
 
 
-async def turn_on_paylivery(ad_id: str) -> str:
-    """PayLivery for an own willhaben ad that has none (shipping as for an item from Vinted): the delivery step of
-    willhaben's own form on the ad as it is."""
+async def predecessor_shipping(ad_id: str) -> dict[str, Any] | None:
+    """The PayLivery choice (handover, size, carrier) of the ad this one replaced (a republished ad gets a new id, and
+    willhaben's "Neu veröffentlichen" leaves PayLivery behind, 11-22); None without one or when it is not readable."""
+    from app.willhaben import insert
+    from app.willhaben.session import get_session
+    with session() as db:
+        old = db.exec(select(MyAd).where(MyAd.replaced_by == str(ad_id))).first()
+    if old is None:
+        return None
+    try:
+        sess = get_session()
+        ad = await insert.get_own_ad(sess, old.ad_id)
+        ship = await insert.shipping_of(sess, ad) if isinstance(ad, dict) and ad.get("adId") else None
+    except Exception as e:  # noqa: BLE001 - the old ad gone from the account: the usual choice instead
+        log.info("PayLivery of %s (before %s) not read: %s", old.ad_id, ad_id, e)
+        return None
+    return ship if ship and ship.get("paylivery") else None
+
+
+async def turn_on_paylivery(ad_id: str, *, only_as_before: bool = False) -> str:
+    """PayLivery for an own willhaben ad that has none: the delivery step of willhaben's own form on the ad as it is,
+    with the choice of the ad it replaced (a renewal), else shipping as for an item from Vinted. `only_as_before`:
+    nothing when the replaced ad had no PayLivery either (the check after a renewal)."""
     from app.willhaben import insert
     from app.willhaben.session import get_session
 
@@ -724,14 +744,17 @@ async def turn_on_paylivery(ad_id: str) -> str:
     current = await insert.shipping_of(sess, ad)
     if current.get("paylivery"):
         return t("PayLivery is on already")
+    before = await predecessor_shipping(ad_id)
+    if before is None and only_as_before:
+        return t("No PayLivery before either: nothing to do")
     with session() as db:
         row = db.get(MyAd, ad_id)
-    res = await insert.set_delivery(sess, ad, wh_shipping((row.vinted or {}).get("package") if row else None))
+    res = await insert.set_delivery(sess, ad, before or wh_shipping((row.vinted or {}).get("package") if row else None))
     opt = res.get("option") or {}
     return t("PayLivery on: {size} {carrier}", size=opt.get("size") or "", carrier=opt.get("carrier") or "").strip()
 
 
-def enqueue_paylivery(ad_id: str) -> bool:
+def enqueue_paylivery(ad_id: str, *, only_as_before: bool = False) -> bool:
     from app.services.my_ads import _mark, _unmark
 
     row = _mark(ad_id, "edit")
@@ -740,7 +763,7 @@ def enqueue_paylivery(ad_id: str) -> bool:
 
     async def run(job: jobs.Job) -> str:
         try:
-            msg = await turn_on_paylivery(ad_id)
+            msg = await turn_on_paylivery(ad_id, only_as_before=only_as_before)
         except Exception as e:
             _unmark(ad_id, t("PayLivery not turned on: {error}", error=e))
             raise

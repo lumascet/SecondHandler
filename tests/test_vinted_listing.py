@@ -835,3 +835,42 @@ def test_leftover_drafts_of_an_item_already_on_willhaben_go():
     with session() as db:
         assert {d.vinted_ad: d.status for d in db.query(AdDraft) if d.status != "published"} == \
             {"vinted-1": "discarded", "vinted-2": "draft"}
+
+
+async def test_a_renewed_ad_gets_paylivery_as_before(monkeypatch):
+    """willhaben's "Neu veröffentlichen" gives a new id and leaves PayLivery behind: the new ad gets the replaced ad's
+    choice (size, carrier) back; the check after a renewal does nothing when the old ad had none."""
+    from app.willhaben import insert, session as wsession
+    with session() as db:
+        db.add(MyAd(ad_id="1306", heading="TB3 Dock", status="replaced", replaced_by="1731"))
+        db.add(MyAd(ad_id="1731", heading="TB3 Dock", status="active"))
+        db.add(MyAd(ad_id="2000", heading="Lampe", status="active"))
+        db.commit()
+    calls = []
+
+    async def own(s, ad_id):
+        return {"adId": int(ad_id)}
+
+    async def shipping_of(s, ad):
+        return ({"handover": "both", "paylivery": True, "size": "L", "carrier": "DPD"} if ad["adId"] == 1306
+                else {"handover": "pickup"})
+
+    async def set_delivery(s, ad, shipping):
+        calls.append((ad["adId"], shipping))
+        return {"option": {"size": shipping["size"], "carrier": shipping.get("carrier") or ""}}
+    monkeypatch.setattr(wsession, "get_session", lambda: object())
+    monkeypatch.setattr(insert, "get_own_ad", own)
+    monkeypatch.setattr(insert, "shipping_of", shipping_of)
+    monkeypatch.setattr(insert, "set_delivery", set_delivery)
+    assert await crosspost.turn_on_paylivery("1731", only_as_before=True) == "PayLivery on: L DPD"
+    assert calls == [(1731, {"handover": "both", "paylivery": True, "size": "L", "carrier": "DPD"})]
+    assert await crosspost.turn_on_paylivery("2000", only_as_before=True) == "No PayLivery before either: nothing to do"
+    assert len(calls) == 1
+
+
+def test_a_renewal_queues_the_paylivery_check(monkeypatch):
+    from app.services import my_ads
+    queued = []
+    monkeypatch.setattr(crosspost, "enqueue_paylivery", lambda ad_id, only_as_before=False: queued.append((ad_id, only_as_before)))
+    my_ads._keep_paylivery("1731")
+    assert queued == [("1731", True)]

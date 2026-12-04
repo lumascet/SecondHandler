@@ -169,6 +169,7 @@ async def bulk(action: str, ad_ids: list[str], job: jobs.Job | None = None) -> d
                 if (new_id := await _activate(acct, ad_id, ads, job)) != ad_id:
                     moved[ad_id] = new_id
                     _move_to_new_id(ad_id, new_id)    # at once: a later error must not leave it re-activatable
+                    _keep_paylivery(new_id)
             else:
                 await acct.deactivate_ad(ad_id, ads)
             done.append(ad_id)
@@ -973,6 +974,7 @@ async def _reactivate(row: MyAd) -> None:
         db.commit()
     if not err and new_id != row.ad_id:
         row = _move_to_new_id(row.ad_id, new_id)
+        _keep_paylivery(new_id)
     if err:
         await notify("ad_expired", t("Please reactivate the ad"), f"{row.heading or row.ad_id} ({action})",
                      url=MYADVERTS_URL, image=row.image_url, data={"ad_id": row.ad_id})
@@ -983,6 +985,17 @@ async def _reactivate(row: MyAd) -> None:
             await import_from_account()
         except (NotLoggedIn, SessionUnavailable, ValueError) as e:
             log.info("status refresh after renewal skipped: %s", e)
+
+
+def _keep_paylivery(new_id: str) -> None:
+    """After a republish (a new id): willhaben's "Neu veröffentlichen" leaves PayLivery behind (11-22: a renewed ad was
+    pickup-only since). A job checks the new ad and turns PayLivery on as the replaced ad had it; nothing when it had
+    none or the new one has it."""
+    from app.services import crosspost
+    try:
+        crosspost.enqueue_paylivery(str(new_id), only_as_before=True)
+    except Exception as e:  # noqa: BLE001 - the renewal stands either way
+        log.warning("PayLivery check of the renewed ad %s not queued: %s", new_id, e)
 
 
 def _move_to_new_id(old_id: str, new_id: str) -> MyAd:
@@ -1187,6 +1200,7 @@ async def relist(ad_id: str, job: jobs.Job | None = None) -> str:
     _set_relist(ad_id, None)
     if new_id != str(ad_id):
         new = _move_to_new_id(ad_id, new_id)
+        _keep_paylivery(new_id)
     else:
         with session() as db:
             new = db.get(MyAd, ad_id)
