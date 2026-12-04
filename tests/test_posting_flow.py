@@ -209,20 +209,21 @@ def test_a_draft_needing_a_required_value_is_left_for_review(client, monkeypatch
 
 
 def test_new_ad_form_stores_the_choices_and_offers_them(client, monkeypatch):  # noqa: F811
-    """The start page asks only whether to publish as soon as Claude is done; where else the ad goes is asked on the
-    publish card ("Publish on"), which starts from the Settings default while the draft made no choice."""
+    """The start page asks nothing about publishing: where the ad goes is asked on the publish card ("Publish on",
+    from the Settings default while the draft made no choice); publishing by itself is Settings → My ads."""
     _kleinanzeigen(monkeypatch, available=True)
     set_setting("kleinanzeigen_post_default", "1")
     page = client.get("/new-ad").text
-    assert 'name="auto_publish" value="1"' in page and 'name="kleinanzeigen"' not in page
-    assert 'name="auto_publish" value="1" checked' not in page
+    assert 'name="auto_publish"' not in page and 'name="kleinanzeigen"' not in page
 
-    client.post("/new-ad", data={"notes": "Stuhl", "auto_publish": "1"}, follow_redirects=False)
+    set_setting("auto_publish_default", "1")                       # Settings → My ads
+    client.post("/new-ad", data={"notes": "Stuhl"}, follow_redirects=False)
     wait_jobs()
     with dbmod.session() as db:
         d = db.exec(select(dbmod.AdDraft).order_by(dbmod.AdDraft.id.desc())).first()
     # not logged in to willhaben here: the auto-publish is not done, and the draft says why
     assert d.also == {"auto_publish": False, "auto_publish_skipped": "willhaben_not_logged_in"}
+    set_setting("auto_publish_default", "0")
     client.post("/new-ad", data={"notes": "Tisch"}, follow_redirects=False)
     wait_jobs()
     with dbmod.session() as db:
@@ -238,7 +239,7 @@ def test_new_ad_form_stores_the_choices_and_offers_them(client, monkeypatch):  #
 def test_mini_app_shows_the_same_boxes(client, wh, monkeypatch):  # noqa: F811
     _kleinanzeigen(monkeypatch, available=True)
     start = client.get("/tg/new-ad").text
-    assert 'name="auto_publish"' in start and 'name="kleinanzeigen"' not in start        # asked when publishing
+    assert 'name="auto_publish"' not in start and 'name="kleinanzeigen"' not in start    # Settings, the publish card
     d = _prepared_draft(client)
     assert 'name="kleinanzeigen"' in client.get(f"/tg/new-ad/{d.id}").text
     _kleinanzeigen(monkeypatch, available=False)
@@ -357,3 +358,14 @@ def test_publish_on_vinted_too(client, wh, monkeypatch):  # noqa: F811
     assert _get(d.id).status == "published" and listed == ["1000000001"]
     client.post(f"/new-ad/{d.id}/also", data={"vinted_shown": "1"})              # unticked: only Vinted changes
     assert _get(d.id).also.get("vinted") is False
+
+
+def test_publish_by_itself_is_a_setting(client):  # noqa: F811
+    page = client.get("/settings/myads").text
+    assert 'name="auto_publish_default"' in page and 'name="auto_publish_default" form="general" value="1" checked' not in page
+    client.post("/settings", data={"section": "myads", "expiry_warn_days": "3", "myads_expired_days": "30",
+                                   "auto_publish_default": "1"})
+    assert dbmod.get_setting("auto_publish_default") == "1"
+    assert 'name="auto_publish_default" form="general" value="1" checked' in client.get("/settings/myads").text
+    client.post("/settings", data={"section": "myads", "expiry_warn_days": "3", "myads_expired_days": "30"})
+    assert dbmod.get_setting("auto_publish_default") == "0"

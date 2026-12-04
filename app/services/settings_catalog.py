@@ -140,7 +140,8 @@ def build(sites: Iterable[Any], t: Callable[..., str] = _t) -> list[Group]:
                      Item("s-chats-test", t("Test chat connection"), t("sending via willhaben, confirmed"))))
     myads = Section("myads", t("My ads"), t("Expiry warnings for your own listings and how long expired ads stay listed."),
                     (Item("s-myads-warn", t("Warn before your own ads expire (days)"), t("expiry, expiring, listing, reactivation")),
-                     Item("s-myads-expired", t("Show expired ads in My ads for (days)"), t("expired, inactive"))))
+                     Item("s-myads-expired", t("Show expired ads in My ads for (days)"), t("expired, inactive")),
+                     Item("s-myads-autopublish", t("Publish new ads on willhaben as soon as Claude is done"), t("automatic, publish, new ad"))))
     calendar = Section("calendar", "Google Calendar", t("Handover appointments: busy calendars, the handover window, free times in replies."),
                        (Item("s-cal-connect", t("Connect Google Calendar"), t("Google Cloud, client, OAuth, sign in, Desktop app, JSON")),
                         Item("s-cal-busy", t("Calendars that count as busy"), t("free/busy")),

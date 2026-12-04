@@ -8,5 +8,7 @@
 <label id="s-myads-expired" class="flex flex-col gap-1.5"><span class="text-[12.5px] text-muted">{{ _("Show expired ads in My ads for (days)") }}</span>
   <input type="number" name="myads_expired_days" form="general" value="{{ values.myads_expired_days }}" min="0" class="input w-full max-w-40 bg-base-200">
   <small class="text-[12.5px] text-muted">{{ _("Ads that ran out longer ago are listed with the inactive ones. 0 = always show.") }}</small></label>
+<label id="s-myads-autopublish" class="flex cursor-pointer items-start gap-2.5"><input type="checkbox" name="auto_publish_default" form="general" value="1" {% if values.auto_publish_default == '1' %}checked{% endif %} class="toggle toggle-primary toggle-sm mt-0.5">
+  <span class="flex flex-col gap-0.5"><span>{{ _("Publish new ads on willhaben as soon as Claude is done") }}</span><small class="text-[12.5px] text-muted">{{ _("Without the publish card: the draft goes online by itself once Claude and willhaben are done, unless something needs you (no category, missing photos). Other sites follow your Kleinanzeigen default.") }}</small></span></label>
 <div><button type="submit" form="general" formaction="/settings" class="btn btn-primary">{{ _("Save") }}</button></div>
 </section>

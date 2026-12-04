@@ -805,6 +805,7 @@ DEFAULT_SETTINGS: dict[str, str] = {
     "chat_sync_limit": "10",    # sync only the N latest conversations
     "chat_sync_days": "",       # whole days: skip conversations whose last message is older; empty = no cutoff
     "expiry_warn_days": "3",
+    "auto_publish_default": "0",          # new ads go online on willhaben by themselves once Claude is done
     "myads_expired_days": "30",
     "claude_token_limit_m": "10",   # Settings → Claude: monthly token limit in millions (sidebar meter); empty/0 = none
     "claude_limit_mode": "notify",

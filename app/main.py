@@ -2853,7 +2853,9 @@ async def new_ad_create(notes: str = Form(""), photos: list[UploadFile] = File(d
     if not notes.strip() and not files:
         return back("/new-ad")
     # where else it goes is asked on the publish card ("Publish on"); a form that still sends the box keeps it
-    also = {"auto_publish": _ticked(auto_publish)} | ({"kleinanzeigen": _ticked(kleinanzeigen)} if kleinanzeigen else {})
+    # publishing by itself is a setting (Settings → My ads); a form that still sends the box keeps it
+    auto = _ticked(auto_publish) if auto_publish else get_setting("auto_publish_default") == "1"
+    also = {"auto_publish": auto} | ({"kleinanzeigen": _ticked(kleinanzeigen)} if kleinanzeigen else {})
     draft = ad_creator.enqueue_create(notes, files, also=also)
     # a photo that could not be kept (another format, unreadable, too large) is said, not dropped silently
     if skipped := min(len(files), ad_creator.MAX_IMAGES) - len(draft.image_paths or []):
@@ -3778,7 +3780,7 @@ async def settings_section(request: Request, section: str, msg: str | None = Non
     sites = _site_sections()
     if section not in SETTINGS_SECTIONS and section not in sites:
         raise HTTPException(404)
-    keys = ["platform_willhaben_product_search", "reply_rules", "auto_draft", "notify_messages", "weekly_digest", "chat_translate", "chat_auto_finish", "chat_sync_limit", "chat_sync_days", "push_channel", "expiry_warn_days", "myads_expired_days", "auto_reply_rules", "send_verified",
+    keys = ["platform_willhaben_product_search", "reply_rules", "auto_draft", "notify_messages", "weekly_digest", "chat_translate", "chat_auto_finish", "chat_sync_limit", "chat_sync_days", "push_channel", "expiry_warn_days", "myads_expired_days", "auto_publish_default", "auto_reply_rules", "send_verified",
             "reply_humanize", "reply_delay_min_s", "reply_delay_max_s", "reply_fast_min_s", "reply_fast_max_s"]
     if section == "claude":
         await llm_models.refresh()                 # the selectable models, fresh from the API
@@ -4232,7 +4234,7 @@ async def settings_save(request: Request):
     groups = {"rules": ("reply_rules", "reply_style"), "selling": selling.KEYS,
               "chats": ("auto_draft", "notify_messages", "weekly_digest", "chat_translate", "chat_auto_finish", "chat_sync_limit", "chat_sync_days", "push_channel", "auto_reply_rules",
                         "reply_humanize", "reply_delay_min_s", "reply_delay_max_s", "reply_fast_min_s", "reply_fast_max_s"),
-              "myads": ("expiry_warn_days", "myads_expired_days")}
+              "myads": ("expiry_warn_days", "myads_expired_days", "auto_publish_default")}
     section = str(form.get("section") or "")
     if section not in groups:
         return back("/settings")
@@ -4274,6 +4276,7 @@ async def settings_save(request: Request):
         # the same bounds as Settings' API (services/settings_api.py): 0–365 and 0–3650 days
         set_setting("expiry_warn_days", str(min(max(0, num("expiry_warn_days", 3)), 365)))
         set_setting("myads_expired_days", str(min(max(0, num("myads_expired_days", 30)), 3650)))
+        set_setting("auto_publish_default", "1" if form.get("auto_publish_default") else "0")
     if "sell_handover" in todo:
         selling.save(form)
     if request.headers.get("x-autosave"):          # saved as you change it (x-data="autosave"): no reload
