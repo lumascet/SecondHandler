@@ -214,6 +214,11 @@
     </div>
     {% endif %}
     {% if a.vinted and a.vinted.error %}<small class="text-[12.5px] text-error" data-vinted-error>{{ a.vinted.error }}</small>{% endif %}
+    {# the ad's photos onto the other sites (Vinted): the originals where the app has them, in willhaben's order #}
+    {% if (a.vinted or {}).get('id') and a.vinted.state in ('active', 'hidden', 'draft', 'reserved') and not a.pending_action %}
+    <form method="post" action="/myads/{{ a.ad_id }}/vinted/photos" hx-post="/myads/{{ a.ad_id }}/vinted/photos" hx-target="#myads-detail" hx-select="#myads-detail" hx-swap="outerHTML" class="border-t border-base-300 pt-2.5">
+      <button class="btn btn-xs w-full" title="{{ _('The same photos in the same order on the other sites (Vinted), as your originals where the app has them. willhaben compresses every photo itself – its copies stay as they are.') }}" data-photos-everywhere>{{ ui.icon('refresh', 13) }}{{ _("Original photos to all sites") }}</button>
+    </form>{% endif %}
   </div>
   {# phone: two even columns; wider: one row with Delete on the right. While an action waits for its job: none.
      The willhaben actions send in the background and swap in the fresh detail and list (no reload). #}
