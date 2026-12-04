@@ -62,7 +62,7 @@ from app.llm.prompts import (
     search_rank_context,
     search_rank_list,
 )
-from app.services import ad_images, deals, geo, price_zones, region, scam
+from app.services import ad_images, deals, geo, price_zones, region, scam, site_watch
 from app import platforms
 from app.platforms import Blocked, Listing, PlatformError, SearchPage, SearchSpec, httpclient, ratelimit, shipping_info
 from app.platforms.text import mentions
@@ -533,6 +533,7 @@ async def run_queries(plan: dict[str, Any], settings: dict[str, Any],
         except Blocked as e:
             count["requests"] += int(getattr(e, "sent", False))   # False: refused by the limiter, nothing was sent
             entry["error"] = str(e)
+            site_watch.failed(p.id, e)
             stopped.add(p.id)
             done = sum(1 for e2 in per_query if e2["platform"] == p.id and e2["found"] is not None)
             warnings.append(t("{platform} paused the search ({error}): stopped after {n} searches there, the offers "
@@ -541,12 +542,14 @@ async def run_queries(plan: dict[str, Any], settings: dict[str, Any],
         except PlatformError as e:
             count["requests"] += 1                          # went through the limiter (network error / HTTP status)
             entry["error"] = str(e)
+            site_watch.failed(p.id, e)
             return
         finally:
             if not handed_back:
                 count["done"] += 1
                 if on_progress:
                     on_progress(count["done"], len(jobs), count["requests"])
+        site_watch.ok(p.id)
         entry["found"] = page.rows_found
         entry["kept"] = take(i, k, page)
         if k is not None:

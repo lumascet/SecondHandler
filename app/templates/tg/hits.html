@@ -14,6 +14,7 @@
     <a href="/tg/hits?state={{ v }}{{ keep }}"{% if state == v %} aria-current="page"{% endif %} style="flex: 0 0 auto; font-size: 13.5px; padding: 0 12px; white-space: nowrap">{{ label }}{% if counts[v] and v not in ('seen', 'ignored') %} · {{ counts[v] }}{% endif %}</a>
     {% endfor %}
   </nav>
+  {% if state == 'new' and hits %}<a class="chip primary" href="/tg/hits/swipe{{ '?agent_id=' ~ agent_id if agent_id else '' }}" style="display: inline-flex; align-items: center; gap: 6px; margin-top: 8px" data-swipe-link>{{ ui.icon('heart', 14, 2.4) }}{{ _("Swipe") }}</a>{% endif %}
   {# filters, sort and the auto-clear folded away: the summary says what is active #}
   {% set on = [agents[agent_id].name if agent_id and agent_id in agents else none, platform_name(platform) if platform else none,
                  {'oldest': _('Oldest hits first'), 'published': _('Recently published first'), 'price': _('Price ascending'), 'price_desc': _('Price descending')}.get(sort) if sort and sort != 'newest' else none,

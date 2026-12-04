@@ -27,7 +27,8 @@ SETTING_KINDS = "agent_kinds"
 
 # every notification kind the app sends (notify(kind, ...)), in the order the settings page lists them
 ALL_KINDS = ("purchase", "sale", "paylivery", "shipping", "message", "auto_reply", "auto_reply_pending", "meetup",
-             "hit", "price_drop", "saved", "ad_expiring", "ad_expired", "ad_renewed", "digest", "health", "test")
+             "hit", "price_drop", "saved", "ad_expiring", "ad_expired", "ad_renewed", "digest", "health", "test",
+             "agent_refine")
 
 _transport: httpx.AsyncBaseTransport | None = None  # tests inject a mock transport
 

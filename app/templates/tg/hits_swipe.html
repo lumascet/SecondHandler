@@ -1,0 +1,117 @@
+{% extends "tg/_base.html" %}
+{% import "_ui.html" as ui %}{% import "tg/_m.html" as m %}
+{# The new hits one at a time in the Mini App (GET /tg/hits/swipe), as the dashboard's swipe page: right (♥) like –
+   interesting, not to buy: only the taste keeps it; up (★) super like – you would buy it: saved; left (✕) discard.
+   Each verdict goes to POST /hits/<id>/vote. Telegram's own swipe-down-to-close is switched off here (the cards move
+   up and down too) and every verdict gives a short vibration. #}
+{% block title %}{{ _("Swipe") }}{% endblock %}
+{% block page %}
+<main data-back="/tg/hits{{ '?agent_id=' ~ agent_id if agent_id else '' }}">
+{{ m.head(_("Swipe") ~ (' · ' ~ agents[agent_id].name if agent_id and agents.get(agent_id) else ''), '/tg/hits') }}
+<style>
+  .sw-wrap { max-width: 520px; margin: 0 auto; padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+             height: calc(100dvh - 52px); box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; }
+  .sw-stack { position: relative; flex: 1; min-height: 0; user-select: none; }
+  .sw-card { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: 16px;
+             background: var(--section); box-shadow: 0 6px 22px rgba(0,0,0,.18); touch-action: none; }
+  .sw-photo { position: relative; flex: 1; min-height: 0; background: rgba(118,118,128,.16); overflow: hidden; }
+  .sw-photo img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .sw-photo img.bg { object-fit: cover; filter: blur(18px); opacity: .4; transform: scale(1.1); }
+  .sw-photo img.fg { object-fit: contain; }
+  .sw-stamp { position: absolute; padding: 2px 8px; border: 2px solid; border-radius: 8px; font-weight: 700; font-size: 18px;
+              opacity: 0; pointer-events: none; background: rgba(255,255,255,.75); }
+  .sw-info { padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 3px; }
+  .sw-row { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; }
+  .sw-title { font-size: 16px; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .sw-price { font-size: 17px; font-weight: 700; white-space: nowrap; }
+  .sw-reason { font-size: 13px; color: var(--link); }
+  .sw-btns { display: flex; justify-content: center; gap: 22px; flex-shrink: 0; }
+  .sw-btn { width: 58px; height: 58px; border-radius: 50%; border: 2px solid; background: var(--section); display: flex;
+            align-items: center; justify-content: center; }
+  .sw-empty { position: absolute; inset: 0; z-index: -1; display: flex; flex-direction: column; align-items: center;
+              justify-content: center; gap: 8px; color: var(--hint); text-align: center; border: 1px dashed var(--sep); border-radius: 16px; }
+</style>
+<div class="sw-wrap">
+  <div class="sw-stack" data-swipe-stack>
+    {% for h in hits|reverse %}
+    {% set img = '/hits/' ~ h.id ~ '/image' if h.image_path else h.image_url %}
+    <article class="sw-card" data-swipe-card data-id="{{ h.id }}">
+      <div class="sw-photo">
+        {% if img %}<img class="bg" src="{{ img }}" alt="" aria-hidden="true" draggable="false"><img class="fg" src="{{ img }}" alt="" draggable="false" loading="{{ 'eager' if loop.revindex <= 2 else 'lazy' }}">{% endif %}
+        <span class="sw-stamp" style="top: 14px; left: 14px; color: #2E7D32" data-swipe-yes>{{ _("Like") }}</span>
+        <span class="sw-stamp" style="top: 14px; right: 14px; color: #C62828" data-swipe-no>{{ _("Discard") }}</span>
+        <span class="sw-stamp" style="bottom: 14px; left: 0; right: 0; margin: 0 auto; width: fit-content; color: #B26A00" data-swipe-super>{{ _("Super like") }}</span>
+      </div>
+      <div class="sw-info">
+        <div class="sw-row"><span class="sw-title">{{ h.heading }}</span><span class="sw-price">{{ h.price_display or (h.price|eur) }}</span></div>
+        <span class="sub">{{ [platform_name(h.platform or 'willhaben'), h.location, agents[h.agent_id].name if agents.get(h.agent_id) else none]|select|join(' · ') }}</span>
+        {% if h.screen_reason %}<span class="sw-reason">{{ h.screen_reason }}</span>{% endif %}
+      </div>
+    </article>
+    {% endfor %}
+    <div class="sw-empty" data-swipe-empty>{{ ui.icon('check', 28) }}<span>{{ _("No new hits left.") }}</span><a href="/tg/hits?state=saved">{{ _("Saved hits") }} →</a></div>
+  </div>
+  <div class="sw-btns">
+    <button type="button" class="sw-btn" style="border-color: #C62828; color: #C62828" data-swipe-btn="dislike" aria-label="{{ _('Discard') }}">{{ ui.icon('x', 26, 2.5) }}</button>
+    <button type="button" class="sw-btn" style="border-color: #B26A00; color: #B26A00" data-swipe-btn="super" aria-label="{{ _('Super like') }}">{{ ui.icon('star', 24, 2.5) }}</button>
+    <button type="button" class="sw-btn" style="border-color: #2E7D32; color: #2E7D32" data-swipe-btn="like" aria-label="{{ _('Like') }}">{{ ui.icon('heart', 24, 2.5) }}</button>
+  </div>
+  <span class="sub" style="text-align: center">{{ _("Right: like (interesting, not to buy – only your taste is kept) · up: super like (you would buy it – saved) · left: discard. What you choose teaches the search agent – “Refine with my swipes” in its settings.") }}</span>
+</div>
+<script>
+(() => {
+  const stack = document.querySelector('[data-swipe-stack]');
+  if (!stack) return;
+  const tg = window.tgPost || (() => {});
+  tg('web_app_setup_swipe_behavior', {allow_vertical_swipe: false});        // the cards move up: no swipe-to-close
+  const top = () => { const c = stack.querySelectorAll('[data-swipe-card]'); return c[c.length - 1] || null; };
+  const decide = (card, vote) => {
+    if (!card || card.dataset.done) return;
+    card.dataset.done = '1';
+    tg('web_app_trigger_haptic_feedback', vote === 'super' ? {type: 'notification', notification_type: 'success'}
+                                                           : {type: 'impact', impact_style: 'light'});
+    card.style.transition = 'transform .25s ease-out, opacity .25s';
+    card.style.transform = vote === 'super' ? 'translateY(-140%)'
+      : `translateX(${vote === 'like' ? 140 : -140}%) rotate(${vote === 'like' ? 18 : -18}deg)`;
+    card.style.opacity = '0';
+    fetch(`/hits/${card.dataset.id}/vote`, {method: 'POST', body: new URLSearchParams({vote}), credentials: 'same-origin'}).catch(() => {});
+    setTimeout(() => card.remove(), 260);
+  };
+  const stamps = (c, dx, dy) => {
+    const up = -dy > Math.abs(dx);
+    c.querySelector('[data-swipe-yes]').style.opacity = up ? 0 : Math.max(0, Math.min(1, dx / 90));
+    c.querySelector('[data-swipe-no]').style.opacity = up ? 0 : Math.max(0, Math.min(1, -dx / 90));
+    c.querySelector('[data-swipe-super]').style.opacity = up ? Math.max(0, Math.min(1, -dy / 90)) : 0;
+  };
+  let start = null, card = null;
+  stack.addEventListener('pointerdown', e => {
+    card = top();
+    if (!card || !card.contains(e.target)) { card = null; return; }
+    start = {x: e.clientX, y: e.clientY};
+    card.style.transition = 'none';
+    card.setPointerCapture(e.pointerId);
+  });
+  stack.addEventListener('pointermove', e => {
+    if (!start || !card) return;
+    const dx = e.clientX - start.x, dy = Math.min(0, e.clientY - start.y);
+    card.style.transform = `translate(${dx}px, ${dy}px) rotate(${dx / 18}deg)`;
+    stamps(card, dx, dy);
+  });
+  const end = e => {
+    if (!start || !card) return;
+    const dx = e.clientX - start.x, dy = e.clientY - start.y, c = card;
+    start = card = null;
+    if (-dy > Math.abs(dx) && -dy > c.offsetHeight / 4) { decide(c, 'super'); return; }
+    if (Math.abs(dx) > c.offsetWidth / 4) { decide(c, dx > 0 ? 'like' : 'dislike'); return; }
+    c.style.transition = 'transform .2s'; c.style.transform = '';
+    stamps(c, 0, 0);
+  };
+  stack.addEventListener('pointerup', end);
+  stack.addEventListener('pointercancel', end);
+  document.querySelectorAll('[data-swipe-btn]').forEach(b => b.addEventListener('click', () => decide(top(), b.dataset.swipeBtn)));
+  // leaving the page: Telegram's swipe-to-close back on (hx-boost swaps pages without a reload)
+  document.addEventListener('htmx:beforeSwap', () => tg('web_app_setup_swipe_behavior', {allow_vertical_swipe: true}), {once: true});
+})();
+</script>
+</main>
+{% endblock %}

@@ -150,3 +150,85 @@ def apply(agent_id: int, brief: str) -> SearchAgent:
         db.refresh(a)
     log.info("search agent %s: instruction refined from the owner's swipes", agent_id)
     return a
+
+
+# ------------------------------------------------------------------ proposed by itself
+AUTO_EVERY = 15             # new verdicts on an agent since its last proposal: Claude proposes again by itself
+_proposing: set[int] = set()
+
+
+def _key(agent_id: int, what: str) -> str:
+    return f"taste_{what}_{agent_id}"
+
+
+def push_tag(agent_id: int) -> str:
+    return f"wh-taste-{agent_id}"
+
+
+def pending(agent_id: int) -> dict[str, Any] | None:
+    """The proposal Claude made by itself and the owner has not applied or dismissed yet."""
+    from app.db import get_setting
+    import json
+    try:
+        p = json.loads(get_setting(_key(agent_id, "proposal")) or "null")
+    except ValueError:
+        return None
+    return p if isinstance(p, dict) and p.get("brief") else None
+
+
+def dismiss(agent_id: int) -> None:
+    from app.db import set_setting
+    set_setting(_key(agent_id, "proposal"), "")
+
+
+def apply_pending(agent_id: int) -> SearchAgent:
+    """The stored proposal into the agent (apply); ValueError when there is none."""
+    p = pending(agent_id)
+    if p is None:
+        raise ValueError(t("Claude proposed nothing"))
+    a = apply(agent_id, p["brief"])
+    dismiss(agent_id)
+    return a
+
+
+def due(agent_id: int) -> bool:
+    """AUTO_EVERY new verdicts since the last proposal (or since the first ones, MIN_VOTES at least)."""
+    from app.db import get_setting
+    n = sum(counts(agent_id)[k] for k in ("liked", "disliked"))
+    last = int(get_setting(_key(agent_id, "seen")) or 0)
+    return n >= MIN_VOTES and n - last >= AUTO_EVERY
+
+
+async def propose_if_due(agent_id: int) -> dict[str, Any] | None:
+    """After enough new swipes: Claude's proposal, kept for the agent's drawer and pushed with "Apply" (Telegram, HA).
+    One at a time per agent; a failed call waits for the next AUTO_EVERY verdicts."""
+    import json
+
+    from app.config import get_settings
+    from app.db import set_setting
+    from app.services import ha_actions
+    from app.services.notify import notify
+
+    if agent_id in _proposing or not due(agent_id):
+        return None
+    _proposing.add(agent_id)
+    try:
+        set_setting(_key(agent_id, "seen"), str(sum(counts(agent_id)[k] for k in ("liked", "disliked"))))
+        try:
+            p = await suggest(agent_id)
+        except Exception as e:  # noqa: BLE001 - a proposal is a bonus: never breaks a swipe
+            log.info("search agent %s: no proposal by itself: %s", agent_id, e)
+            return None
+        set_setting(_key(agent_id, "proposal"), json.dumps(p, ensure_ascii=False))
+        with session() as db:
+            agent = db.get(SearchAgent, agent_id)
+        name = agent.name if agent else str(agent_id)
+        await notify("agent_refine", t("Claude understood „{name}“ better", name=name),
+                     (p.get("understanding") or p["brief"])[:600],
+                     url=f"{get_settings().public_url.rstrip('/')}/agents?refine={agent_id}",
+                     actions=[{"action": ha_actions.action_id("TASTE", agent_id), "title": t("Apply to agent")}],
+                     tag=push_tag(agent_id), data={"agent": name, "agent_id": agent_id})
+        return p
+    finally:
+        _proposing.discard(agent_id)
+

@@ -114,6 +114,20 @@ async def tg_hits(request: Request, state: str = "new", agent_id: str = "", plat
                    keep_days=search_agents.keep_days())
 
 
+@router.get("/tg/hits/swipe", response_class=HTMLResponse)
+async def tg_hits_swipe(request: Request, agent_id: str = ""):
+    """The new hits one at a time, as the dashboard's swipe page: right like, up super like, left discard; each verdict
+    goes to the dashboard's POST /hits/<id>/vote (services/taste.py)."""
+    aid = int(agent_id) if agent_id.isdigit() else None
+    with session() as db:
+        q = select(Hit).where(Hit.state == "new")
+        if aid:
+            q = q.where(Hit.agent_id == aid)
+        hits = list(db.exec(q.order_by(col(Hit.first_seen_at).desc()).limit(40)))
+        agents = {a.id: a for a in db.exec(select(SearchAgent))}
+    return _render(request, "hits_swipe.html", hits=hits, agents=agents, agent_id=aid)
+
+
 @router.post("/tg/hits/{hit_id}/quick")
 async def tg_hit_quick(request: Request, hit_id: int, state: str = Form(...), tab: str = Form("new")):
     """A card's Save / Seen / Ignore in the list: back to the same tab (and filters)."""

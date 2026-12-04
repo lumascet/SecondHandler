@@ -12,6 +12,7 @@ disk – it makes no calls to willhaben, Claude, HA, Telegram or Google itself:
   Calendar    gcal client + refresh token present (a revoked Google grant shows only when the calendar is used)
   Disk        free space of DATA_DIR
   VPN         the shared WireGuard connection has a server no site with its VPN switch on is paused on
+  Searches    each switched-on site's searches still go through (site_watch: none for a day, with failures)
   Accounts    each other site's login in the browser (Kleinanzeigen, Vinted: site_accounts.state) once the owner
               logged in there; a logout stops that site's messages, which otherwise nothing reported
 
@@ -222,6 +223,16 @@ def _vpn() -> Status:
     return Status("vpn", "VPN", state, reason, href="/settings/vpn")
 
 
+def _site_searches() -> Status:
+    """Whether every switched-on site's searches still go through (services/site_watch.py): a problem when one's
+    searches all failed for a day."""
+    from app.services import site_watch
+
+    site_watch.save(force=True)                 # the watchdog's tick keeps the picture across a restart
+    state, reason = site_watch.status()
+    return Status("site_searches", t("Site searches"), state, reason, href="/settings/platforms")
+
+
 def _site_login(pid: str) -> Status:
     """A site account's login (site_accounts): off while the site is off or the owner never logged in there; a
     problem once a check (or a refused API call) found it logged out."""
@@ -248,7 +259,7 @@ def _site_logins() -> list[Status]:
     return [_site_login(pid) for pid in site_accounts.SITES]
 
 
-CHECKS = [_willhaben, _claude, _ha, _telegram, _live_chat, _gcal, _disk, _vpn, _site_logins]
+CHECKS = [_willhaben, _claude, _ha, _telegram, _live_chat, _gcal, _disk, _vpn, _site_searches, _site_logins]
 
 
 def collect() -> list[Status]:

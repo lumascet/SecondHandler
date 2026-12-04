@@ -234,5 +234,7 @@
  "Lithuania": "Litauen",
  "Latvia": "Lettland",
  "Estonia": "Estland",
- "United Kingdom": "Vereinigtes Königreich"
+ "United Kingdom": "Vereinigtes Königreich",
+ "Claude understood „{name}“ better": "Claude hat „{name}“ besser verstanden",
+ "Claude proposed this by itself after your new swipes.": "Claude hat das nach deinen neuen Swipes von selbst vorgeschlagen."
 }

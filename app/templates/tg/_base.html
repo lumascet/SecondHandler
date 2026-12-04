@@ -129,6 +129,7 @@
       else if (window.parent !== window) window.parent.postMessage(JSON.stringify({eventType: type, eventData: data}), '*');
     } catch (_) {}
   };
+  window.tgPost = (type, data) => { if (inTg) post(type, data); };   // a page's own calls (the swipe page)
   const handlers = {};
   const receive = (type, data) => { (handlers[type] || []).forEach((f) => { try { f(data); } catch (_) {} }); };
   window.Telegram = window.Telegram || {};

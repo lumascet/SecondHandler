@@ -10,7 +10,7 @@
 <p class="m-0 flex items-start gap-1.5 text-[12.5px] text-success" data-refine-applied>{{ ui.icon('check', 14, 2.5, 'mt-0.5') }}<span>{{ _("Applied: the agent screens new hits with this instruction.") }}</span></p>
 {% elif p %}
 <div class="flex flex-col gap-2.5 rounded-lg border border-primary/40 bg-base-100 px-3 py-2.5" data-refine-proposal>
-  <span class="text-[12px] text-muted">{{ _("From {liked} liked ({super} you would buy) and {disliked} discarded hits:", liked=p.liked, super=p.super or 0, disliked=p.disliked) }}</span>
+  <span class="text-[12px] text-muted">{% if auto %}{{ _("Claude proposed this by itself after your new swipes.") }} {% endif %}{{ _("From {liked} liked ({super} you would buy) and {disliked} discarded hits:", liked=p.liked, super=p.super or 0, disliked=p.disliked) }}</span>
   {% if p.understanding %}<div class="flex flex-col gap-1"><span class="text-[12px] font-semibold text-primary">{{ ui.icon('sparkle', 12, 2, 'mr-0.5 inline -mt-0.5') }}{{ _("This is how Claude understands you") }}</span>
     <p class="m-0 text-[13.5px] leading-snug" data-refine-understanding>{{ p.understanding }}</p></div>{% endif %}
   <details class="text-[12.5px]"{% if not p.understanding %} open{% endif %}><summary class="cursor-pointer text-muted">{{ _("The instruction for the agent") }}</summary>
@@ -25,7 +25,8 @@
     <button type="button" class="btn btn-xs btn-primary" hx-post="/agents/{{ agent_id }}/refine/apply" hx-include="closest [data-refine-proposal]" hx-target="closest [id^=refine-]" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-disabled-elt="this"
             onclick="const f = this.closest('form'), b = f && f.querySelector('textarea[name=screen_brief]'), s = f && f.querySelector('input[name=screen_on]'); if (b) { b.value = this.closest('[data-refine-proposal]').querySelector('[data-refine-brief]').textContent; b.dispatchEvent(new Event('input', {bubbles: true})); } if (s && !s.checked) s.click();">{{ _("Apply to agent") }}</button>
     <button type="button" class="btn btn-xs" hx-post="/agents/{{ agent_id }}/refine" hx-include="closest [data-refine-proposal]" hx-target="closest [id^=refine-]" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-disabled-elt="this"><span class="loading loading-spinner loading-xs hidden busy:inline-block"></span>{{ _("Revise with my feedback") }}</button>
-    <button type="button" class="btn btn-xs btn-ghost" onclick="this.closest('[data-refine-proposal]').remove()">{{ _("Discard") }}</button>
+    <button type="button" class="btn btn-xs btn-ghost" hx-post="/agents/{{ agent_id }}/refine/dismiss" hx-swap="none" hx-select="unset" hx-select-oob="unset"
+            onclick="this.closest('[data-refine-proposal]').remove()">{{ _("Discard") }}</button>
   </div>
 </div>
 {% endif %}

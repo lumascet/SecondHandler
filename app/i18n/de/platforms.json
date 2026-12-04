@@ -128,5 +128,20 @@
  "Shpock ad {id}: the page could not be read": "Shpock-Anzeige {id}: Seite nicht lesbar",
  "willhaben answered the search without a result list": "willhaben hat die Suche ohne Ergebnisliste beantwortet",
  "Kleinanzeigen answered the search without a result list": "Kleinanzeigen hat die Suche ohne Ergebnisliste beantwortet",
- "Kleinanzeigen: the place {place} could not be looked up (HTTP {status})": "Kleinanzeigen: der Ort {place} konnte nicht nachgeschlagen werden (HTTP {status})"
+ "Kleinanzeigen: the place {place} could not be looked up (HTTP {status})": "Kleinanzeigen: der Ort {place} konnte nicht nachgeschlagen werden (HTTP {status})",
+ "eBay refused the API keys (HTTP {status}) – check App ID and Cert ID in Settings → eBay": "eBay hat die API-Schlüssel abgelehnt (HTTP {status}) – App ID und Cert ID unter Einstellungen → eBay prüfen",
+ "eBay API search returned HTTP {status}": "eBay-API-Suche lieferte HTTP {status}",
+ "eBay API: ad {id}: HTTP {status}": "eBay-API: Anzeige {id}: HTTP {status}",
+ "from {country}": "aus {country}",
+ "The keys come from EBAY_APP_ID / EBAY_CERT_ID in .env – change them there": "Die Schlüssel kommen aus EBAY_APP_ID / EBAY_CERT_ID in .env – dort ändern",
+ "API keys deleted – eBay is read from its web pages again": "API-Schlüssel gelöscht – eBay wird wieder über seine Webseiten gelesen",
+ "Enter both, the App ID and the Cert ID": "Beides eingeben: App ID und Cert ID",
+ "API keys saved – eBay is read through its API": "API-Schlüssel gespeichert – eBay wird über seine API gelesen",
+ "eBay API": "eBay-API",
+ "in use": "in Verwendung",
+ "not set – the web pages are read": "nicht gesetzt – die Webseiten werden gelesen",
+ "App ID (Client ID)": "App ID (Client ID)",
+ "Cert ID (Client Secret)": "Cert ID (Client Secret)",
+ "stored – enter it again to change": "gespeichert – zum Ändern neu eingeben",
+ "eBay's bot check refuses the app's requests at times. With the keys of a free eBay developer app (developer.ebay.com → Application Keys, Production) searches and ads go through eBay's Browse API instead – no bot check, the same filters.": "eBays Bot-Prüfung lehnt die Anfragen der App zeitweise ab. Mit den Schlüsseln einer kostenlosen eBay-Entwickler-App (developer.ebay.com → Application Keys, Production) laufen Suchen und Anzeigen über eBays Browse-API – ohne Bot-Prüfung, mit denselben Filtern."
 }

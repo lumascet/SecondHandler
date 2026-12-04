@@ -36,7 +36,7 @@ log = logging.getLogger(__name__)
 EVENT = "mobile_app_notification_action"
 # Websocket listener state, read by the connection watchdog (app/services/health.py).
 listener: dict[str, Any] = {"running": False, "connected": False, "error": None}
-_ACTION_RE = re.compile(r"WH_(SEND|REPLY|REVISE|DISCARD|CAL|UNCAL|SHIP|PAID|BUY|DECL|CANCEL)_(\d+)_([0-9a-f]{12})")
+_ACTION_RE = re.compile(r"WH_(SEND|REPLY|REVISE|DISCARD|CAL|UNCAL|SHIP|PAID|BUY|DECL|CANCEL|TASTE)_(\d+)_([0-9a-f]{12})")
 SHIPMENT_VERBS = ("PAID", "BUY", "DECL", "CANCEL")
 
 
@@ -144,7 +144,8 @@ async def handle(event_data: dict[str, Any]) -> str | None:
     actor = timeline.current().get("actor") if timeline.current().get("actor") == "telegram" else "ha"
     ids: dict[str, Any] = {}
     if parsed:
-        ids = {"shipment_id": parsed[1]} if parsed[0] == "SHIP" or parsed[0] in SHIPMENT_VERBS else {"reply_draft": parsed[1]}
+        ids = {"shipment_id": parsed[1]} if parsed[0] == "SHIP" or parsed[0] in SHIPMENT_VERBS else \
+            {"agent_id": parsed[1]} if parsed[0] == "TASTE" else {"reply_draft": parsed[1]}
         ids = timeline.resolve_ids(ids)
     with timeline.context(actor=actor, **ids):
         res = await _handle(event_data)
@@ -172,6 +173,14 @@ async def _handle(event_data: dict[str, Any]) -> str | None:
         return await _add_meetup(draft_id)
     if verb == "UNCAL":
         return await _remove_meetup(draft_id)
+    if verb == "TASTE":                          # the id is a search agent's: its stored proposal goes into it
+        from app.services import taste
+        try:
+            taste.apply_pending(draft_id)
+        except ValueError:
+            return None                          # applied already, or no proposal left
+        await clear_push(taste.push_tag(draft_id))
+        return "taste applied"
     with session() as db:
         d = db.get(Draft, draft_id)
     if d is None or d.status != "draft":

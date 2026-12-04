@@ -20,6 +20,9 @@ item page (not a cached answer, not a bot check's page that comes with 200), a 4
 cookies and asks again (paced by the limiter, at most WARMUP_RETRIES times); after that a 403 is a block as on every
 other site. Through the VPN, every exit is a new visitor with its own warm-up, so a warm-up 403 is no refused exit. The
 description host is optional: a refusal there only leaves the ad without its description. No login, no API keys.
+
+With the keys of an eBay developer app (Settings → eBay, or EBAY_APP_ID / EBAY_CERT_ID) searches and ads go through
+eBay's Browse API instead (app/platforms/ebay_api.py): no bot check, the same filters.
 """
 from __future__ import annotations
 
@@ -677,6 +680,13 @@ class EbayPlatform(Platform):
                      page: int = 1) -> SearchPage:
         from app.config import get_settings
 
+        from app.platforms import ebay_api
+
+        if ebay_api.available():                    # the owner's developer keys: the API, no bot check
+            result = await ebay_api.search(self._params(spec), rows or get_settings().search_rows, page)
+            result.ads = result.ads[:rows or get_settings().search_rows]
+            result.title = spec.keyword
+            return result
         params = {**self._params(spec), "_ipg": PAGE_SIZE, **ship_to()}
         if page > 1:                                # the result list's own paging
             params["_pgn"] = str(page)
@@ -686,6 +696,10 @@ class EbayPlatform(Platform):
         return result
 
     async def detail(self, ad_id: str, *, url: str | None = None) -> AdDetail | None:
+        from app.platforms import ebay_api
+
+        if ebay_api.available():
+            return await ebay_api.item(ad_id)
         return await self.client.item(ad_id)
 
     def ad_url(self, ad_id: str) -> str:

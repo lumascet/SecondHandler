@@ -154,3 +154,76 @@ async def test_check_availability_of_the_hits_shown(monkeypatch):
     with TestClient(app) as c:
         page = c.get(f"/hits?agent_id={aid}&state=all").text
         assert 'hx-post="/hits/check-status"' in page and 'data-refresh-on-lane="agents"' in page
+
+
+async def test_after_enough_new_swipes_claude_proposes_by_itself(monkeypatch):
+    """Every AUTO_EVERY new verdicts: a proposal is kept for the agent's drawer and pushed with "Apply", which stores
+    it in the agent; nothing again until the next AUTO_EVERY verdicts."""
+    from app.services import ha_actions
+    from app.services import notify as notify_mod
+    aid = _agent_with_hits()
+    monkeypatch.setattr(taste, "AUTO_EVERY", 6)
+    pushed = []
+
+    async def fake_notify(kind, title, message, **kw):
+        pushed.append((kind, title, message, kw))
+        return True
+    monkeypatch.setattr(notify_mod, "notify", fake_notify)
+
+    async def no_clear(tag, telegram_buttons=True):
+        pass
+    monkeypatch.setattr(notify_mod, "clear_push", no_clear)
+
+    class Fake:
+        async def complete(self, *, system, prompt, schema, images=None):
+            return LLMResult(data={"understanding": "Du suchst einen i5 mit 16 GB.", "brief": "i5, 16 GB, kein Celeron",
+                                   "changes": []}, model="f")
+    monkeypatch.setattr(taste, "get_backend", lambda *a: Fake())
+    with session() as db:
+        hits = list(db.query(Hit).order_by(Hit.id))
+    for h in hits[:5]:
+        taste.record(h, liked=True)
+    assert await taste.propose_if_due(aid) is None and not pushed        # 5 verdicts: not yet
+    taste.record(hits[5], liked=False)
+    p = await taste.propose_if_due(aid)
+    assert p["brief"] == "i5, 16 GB, kein Celeron" and taste.pending(aid)["brief"] == p["brief"]
+    kind, title, message, kw = pushed[-1]
+    assert kind == "agent_refine" and "Mini PC" in title and message == "Du suchst einen i5 mit 16 GB."
+    assert kw["url"].endswith(f"/agents?refine={aid}") and kw["actions"][0]["title"] == "Apply to agent"
+    assert await taste.propose_if_due(aid) is None                        # no new verdicts since
+    from app.main import app
+    with TestClient(app) as c:
+        page = c.get(f"/agents?refine={aid}").text
+        assert "Claude proposed this by itself" in page and "showModal()" in page
+    assert await ha_actions.handle({"action": kw["actions"][0]["action"]}) == "taste applied"
+    with session() as db:
+        a = db.get(SearchAgent, aid)
+        assert a.screen and a.screen_brief == "i5, 16 GB, kein Celeron"
+    assert taste.pending(aid) is None and await ha_actions.handle({"action": kw["actions"][0]["action"]}) is None
+
+
+def test_a_dismissed_proposal_stays_away():
+    aid = _agent_with_hits(0)
+    from app.db import set_setting
+    set_setting(f"taste_proposal_{aid}", '{"brief": "x", "understanding": "y", "liked": 1, "disliked": 1}')
+    from app.main import app
+    with TestClient(app) as c:
+        assert "data-refine-proposal" in c.get("/agents").text
+        c.post(f"/agents/{aid}/refine/dismiss")
+        assert "data-refine-proposal" not in c.get("/agents").text
+
+
+def test_the_mini_app_swipes_too():
+    """/tg/hits/swipe: the new hits as cards with the three verdicts (the dashboard's vote endpoint), Telegram's
+    swipe-to-close switched off; the hits list links to it."""
+    aid = _agent_with_hits(3)
+    from app.main import app
+    with TestClient(app) as c:
+        page = c.get(f"/tg/hits/swipe?agent_id={aid}").text
+        assert page.count("data-swipe-card data-id") == 3 and 'data-swipe-btn="super"' in page
+        assert "web_app_setup_swipe_behavior" in page and "/hits/${card.dataset.id}/vote" in page
+        assert 'href="/tg/hits/swipe?agent_id=' in c.get(f"/tg/hits?agent_id={aid}").text
+        with session() as db:
+            hid = db.query(Hit).order_by(Hit.id).first().id
+        assert c.post(f"/hits/{hid}/vote", data={"vote": "super"}).json()["state"] == "saved"
+        assert c.get(f"/tg/hits/swipe?agent_id={aid}").text.count("data-swipe-card data-id") == 2

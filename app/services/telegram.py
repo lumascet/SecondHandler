@@ -289,7 +289,7 @@ def keyboard(kind: str, data: dict[str, Any], actions: list[dict[str, Any]], url
         if parsed:
             verb, draft_id = parsed
             icon = {"SEND": "✅ ", "REPLY": "↩️ ", "REVISE": "✍️ ", "DISCARD": "🗑 ", "CAL": "📅 ", "UNCAL": "↩️ ",
-                    "SHIP": "📦 ", "PAID": "💶 ", "BUY": "📦 ", "DECL": "✖️ ", "CANCEL": "⏹ "}.get(verb, "")
+                    "SHIP": "📦 ", "PAID": "💶 ", "BUY": "📦 ", "DECL": "✖️ ", "CANCEL": "⏹ ", "TASTE": "✅ "}.get(verb, "")
             buttons.append(_button(icon + str(a.get("title") or verb), f"D_{verb}", str(draft_id)))
     conv, ad_id = data.get("conversation_id"), data.get("ad_id")
     rows = _rows(buttons)
@@ -655,7 +655,7 @@ async def _on_callback(cq: dict[str, Any]) -> None:
         timeline.action(f"telegram.{verb.lower()}", t("Telegram button: {verb}", verb=verb), ref=ref)
 
     tag = _tag_of((msg.get("chat") or {}).get("id"), msg.get("message_id"))
-    if verb in ("D_SEND", "D_DISCARD", "D_CAL", "D_UNCAL", "D_SHIP", "D_PAID", "D_BUY", "D_DECL", "D_CANCEL"):
+    if verb in ("D_SEND", "D_DISCARD", "D_CAL", "D_UNCAL", "D_SHIP", "D_PAID", "D_BUY", "D_DECL", "D_CANCEL", "D_TASTE"):
         await _answer(cq_id, "…")
         if verb == "D_SHIP" and tag:
             await progress(tag, "📦 " + t("Preparing the label form …"))

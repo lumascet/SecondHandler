@@ -51,7 +51,7 @@
      the agent runs the card carries its marker and refreshes itself when the check is done. #}
   {% set swap = 'hx-target="#agent-' ~ a.id ~ '" hx-select="#agent-' ~ a.id ~ '" hx-swap="outerHTML" hx-select-oob="#flash"' %}
   {% set busy = ('agent:' ~ a.id) in checking %}
-  <div x-data id="agent-{{ a.id }}" class="flex min-w-0 flex-col"{% if busy %} data-pending-key="agent:{{ a.id }}"{% endif %}>
+  <div x-data{% if refine_open == a.id %} x-init="$nextTick(() => $el.querySelector('dialog').showModal())"{% endif %} id="agent-{{ a.id }}" class="flex min-w-0 flex-col"{% if busy %} data-pending-key="agent:{{ a.id }}"{% endif %}>
     <article class="relative flex flex-1 flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 {{ '' if a.enabled else 'opacity-70' }}">
       <label class="absolute top-1.5 left-1.5 z-10 flex cursor-pointer rounded-md bg-black/55 p-1.5" title="{{ _('Select') }}"><input type="checkbox" form="agents-bulk" name="ids" value="{{ a.id }}" class="checkbox checkbox-xs border-white/80" aria-label="{{ _('Select') }}: {{ a.name }}"></label>
       {# phone: a shorter strip, and a slim one when no hit has a picture #}
@@ -227,7 +227,8 @@
                 <button type="button" class="btn btn-xs" hx-post="/agents/{{ a.id }}/refine" hx-target="#refine-{{ a.id }}" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-disabled-elt="this"
                         title="{{ _('Claude reads the hits you saved and discarded and proposes a sharper instruction for this agent') }}"><span class="loading loading-spinner loading-xs hidden busy:inline-block"></span>{{ ui.icon('sparkle', 13) }}{{ _("Refine with my swipes") }}</button>
               </div>
-              <div id="refine-{{ a.id }}"></div>
+              {# a proposal Claude made by itself after enough new swipes (taste.propose_if_due) waits here #}
+              <div id="refine-{{ a.id }}">{% set pend = taste_pending(a.id) %}{% if pend %}{% with p=pend, agent_id=a.id, error=none, applied=none, auto=true %}{% include "_agent_refine.html" %}{% endwith %}{% endif %}</div>
             </div></div>
           <footer class="mt-auto flex flex-wrap items-center gap-2 border-t border-base-300 pt-3.5">
             <button class="btn btn-primary">{{ _("Save") }}</button>

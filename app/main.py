@@ -327,7 +327,8 @@ from app.platforms import fees as _fees  # noqa: E402
 templates.env.globals.update(buyer_fee_line=_fees.ad_fee)   # the buyer fee in the ad viewer's price breakdown
 templates.env.globals.update(shipping_label=_shipping_info.label_of)
 templates.env.globals.update(vinted_offer_card=_vinted_offers_svc.card)   # a Vinted chat's price steps
-templates.env.globals.update(taste_counts=_taste_svc.counts)   # the agent's saved / discarded hits (swipes)
+templates.env.globals.update(taste_counts=_taste_svc.counts,   # the agent's saved / discarded hits (swipes)
+                             taste_pending=_taste_svc.pending)    # a proposal Claude made by itself
 from app.services import region as _region_svc  # noqa: E402
 templates.env.globals.update(region_choices=_region_svc.choices, region_label=_region_svc.label)   # country limits
 templates.env.globals.update(ad_foreign=lambda text: _translate_svc.on() and _translate_svc.foreign(text))   # the viewer's translation    # ui.ship(): shipping next to every price
@@ -602,7 +603,8 @@ async def index(request: Request):
 
 # ------------------------------------------------------------------ search agents
 @app.get("/agents", response_class=HTMLResponse)
-async def agents_page(request: Request, error: str | None = None, msg: str | None = None):
+async def agents_page(request: Request, error: str | None = None, msg: str | None = None, refine: int | None = None):
+    """refine=<agent id>: that agent's settings open with Claude's stored proposal (from its push)."""
     with session() as db:
         agents = list(db.exec(select(SearchAgent).order_by(SearchAgent.created_at)))
         counts = dict(db.exec(select(Hit.agent_id, func.count()).where(Hit.state == "new").group_by(Hit.agent_id)).all())
@@ -614,7 +616,8 @@ async def agents_page(request: Request, error: str | None = None, msg: str | Non
                 row.append(h)
     return render(request, "agents.html", agents=agents, counts=counts, thumbs=thumbs, error=error, msg=msg,
                   quiet=quiet_hours.state(), quiet_cfg=quiet_hours.config(), checking=set(jobs.current_keys("agent:")),
-                  next_run=scheduler.next_run, settings=get_settings(), thresholds=screening.thresholds())
+                  next_run=scheduler.next_run, settings=get_settings(), thresholds=screening.thresholds(),
+                  refine_open=refine)
 
 
 BUILDER_START = "https://www.willhaben.at/iad/kaufen-und-verkaufen/marktplatz"
@@ -1385,6 +1388,11 @@ async def hit_vote(hit_id: int, liked: str = Form(""), vote: str = Form("")):
         vote = "like" if liked in ("1", "true", "yes") else "dislike"
     state = {"like": "seen", "super": "saved", "dislike": "ignored"}[vote]
     hits = owner_actions.set_hit_state([hit_id], state, vote=vote)
+    if hits:                              # enough new swipes: Claude proposes a sharper instruction by itself
+        from app.services import taste
+        task = asyncio.create_task(taste.propose_if_due(hits[0].agent_id))
+        _background.add(task)
+        task.add_done_callback(_background.discard)
     if not hits:
         raise HTTPException(404)
     return JSONResponse({"ok": True, "state": hits[0].state})
@@ -2458,12 +2466,21 @@ async def agent_refine(request: Request, agent_id: int, refine_feedback: str = F
                                       {"agent_id": agent_id, "p": proposal, "error": error})
 
 
+@app.post("/agents/{agent_id}/refine/dismiss", response_class=HTMLResponse)
+async def agent_refine_dismiss(agent_id: int):
+    """The panel's Discard: a proposal Claude made by itself is not shown again."""
+    from app.services import taste
+    taste.dismiss(agent_id)
+    return HTMLResponse("")
+
+
 @app.post("/agents/{agent_id}/refine/apply", response_class=HTMLResponse)
 async def agent_refine_apply(request: Request, agent_id: int, refine_brief: str = Form("")):
     """The agreed proposal into the agent: its instruction, the screening on (services/taste.apply)."""
     from app.services import taste
     try:
         a = taste.apply(agent_id, refine_brief)
+        taste.dismiss(agent_id)                       # a proposal made by itself is settled too
     except ValueError as e:
         return templates.TemplateResponse(request, "_agent_refine.html", {"agent_id": agent_id, "p": None,
                                                                           "error": str(e)})
@@ -3790,6 +3807,7 @@ def _platform_row(p: Any) -> dict[str, Any]:
             "auth_env": (get_settings().kleinanzeigen_api_auth.strip() if p.id == "kleinanzeigen"
                          and st.get("auth_source") == "env" else ""),
             "fb_location": _fb_location() if p.id == "facebook" else None,
+            "ebay_api": _ebay_api_row() if p.id == "ebay" else None,
             "ka_post": _ka_post() if p.id == "kleinanzeigen" else None}
 
 
@@ -3799,6 +3817,41 @@ def _ka_post() -> dict[str, Any]:
     return {"default": get_setting("kleinanzeigen_post_default") == "1", "zip": get_setting("kleinanzeigen_zip"),
             "ship_mode": cka.ship_setting(),
             "ship": {size: get_setting(f"kleinanzeigen_ship_{size}").replace(".", ",") for size in ("small", "medium", "large")}}
+
+
+def _ebay_api_row() -> dict[str, Any]:
+    """The eBay Browse API card: where the keys come from (env, settings, none) and the App ID shown from .env."""
+    from app.platforms import ebay_api
+    src = ebay_api.source()
+    return {"source": src, "app_id": ebay_api.keys()[0] if src else "",
+            "env_app": get_settings().ebay_app_id.strip(), "env_cert": "•" * 8 if get_settings().ebay_cert_id.strip() else ""}
+
+
+@app.post("/settings/platform/ebay/api")
+async def ebay_api_keys(app_id: str = Form(""), cert_id: str = Form(""), op: str = Form("save")):
+    """The keys of the owner's eBay developer app (App ID, Cert ID): with both, eBay is read through the Browse API.
+    EBAY_APP_ID / EBAY_CERT_ID in .env win; the fields are then read-only."""
+    from app.platforms import ebay_api
+    app_id, cert_id = app_id.strip(), cert_id.strip()
+    if ebay_api.source() == "env":
+        msg = t("The keys come from EBAY_APP_ID / EBAY_CERT_ID in .env – change them there")
+    elif op == "forget":
+        set_setting("ebay_app_id", "")
+        set_setting("ebay_cert_id", "")
+        ebay_api.forget_token()
+        msg = t("API keys deleted – eBay is read from its web pages again")
+    elif not app_id or not cert_id:
+        msg = t("Enter both, the App ID and the Cert ID")
+    else:
+        set_setting("ebay_app_id", app_id)
+        set_setting("ebay_cert_id", cert_id)
+        ebay_api.forget_token()
+        try:
+            await ebay_api.token()                       # said at once when eBay refuses them
+            msg = t("API keys saved – eBay is read through its API")
+        except PlatformError as e:
+            msg = str(e)
+    return back(f"/settings/ebay?msg={quote(msg, safe='')}#s-ebay-api")
 
 
 def _fb_location() -> dict[str, Any] | None:

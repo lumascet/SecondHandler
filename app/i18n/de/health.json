@@ -33,5 +33,8 @@
  "Connection restored": "Verbindung wieder da",
  "Not logged in – messages from {site} do not arrive": "Nicht eingeloggt – Nachrichten von {site} kommen nicht an",
  "{site} needs you": "{site} braucht dich",
- "{site} logged out and the automatic login did not finish (a captcha or a code?) – finish it in the browser window.": "{site} hat dich ausgeloggt und die automatische Anmeldung kam nicht durch (Captcha oder Code?) – schließ sie im Browserfenster ab."
+ "{site} logged out and the automatic login did not finish (a captcha or a code?) – finish it in the browser window.": "{site} hat dich ausgeloggt und die automatische Anmeldung kam nicht durch (Captcha oder Code?) – schließ sie im Browserfenster ab.",
+ "Site searches": "Suchen auf den Seiten",
+ "{site}: no search went through for {h} h ({n} failed: {error})": "{site}: seit {h} h keine Suche durchgekommen ({n} fehlgeschlagen: {error})",
+ "Searches go through on every site": "Suchen kommen auf allen Seiten durch"
 }

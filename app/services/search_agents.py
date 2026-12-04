@@ -24,7 +24,7 @@ from sqlmodel import col, select
 from app.config import get_settings
 from app.db import Hit, ProductSearch, SearchAgent, get_setting, session, set_setting, utcnow
 from app.i18n import t
-from app.services import auto_buy, product_search, region, scam, screening
+from app.services import auto_buy, product_search, region, scam, screening, site_watch
 from app import platforms
 from app.platforms import Blocked, Listing, PlatformError, SearchSpec, ad_ref
 from app.platforms import vpn
@@ -476,10 +476,12 @@ async def _search_all(specs: list[tuple[SearchSpec, dict[str, Any] | None]], wid
         except vpn.VpnWait as e:
             log.info("agent search %s/%s (%s) waits for the VPN: %s", i, n, spec.keyword, e)
             held.append(str(e))
+            site_watch.failed(spec.platform, e)        # nothing came back: a site that stays so is reported
             continue
         except PlatformError as e:
             log.warning("agent search %s/%s (%s) failed: %s", i, n, spec.keyword, e)
             failed.append((i, str(e)))
+            site_watch.failed(spec.platform, e)
             first_exc = first_exc or e
             if isinstance(e, Blocked):
                 if i < n:
@@ -487,6 +489,7 @@ async def _search_all(specs: list[tuple[SearchSpec, dict[str, Any] | None]], wid
                 break
             continue
         ok.append(q)
+        site_watch.ok(spec.platform)
         rows += page.rows_found or 0
         if widen and older is not None and (old := _old_rows(spec)) is not None:
             older.update((spec.platform, ad.ad_id) for ad in page.ads[old:] if ad.ad_id)
