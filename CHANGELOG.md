@@ -3,6 +3,29 @@
 What changed in each release of SecondHandler, newest first. The pictures are in `docs/releases/v<version>/`;
 every GitHub release takes its text from its section here.
 
+## [SecondHandler 0.5.9](https://github.com/lumascet/SecondHandler/releases/tag/v0.5.9)
+
+A small release: an ad willhaben took offline by itself can be put online again, and the README is short enough to
+see the project at a glance.
+
+### My ads
+
+- **Activate a passive ad without a button.** willhaben sets some ads to "Passiv" itself (for example for wrong
+  details) and offers neither *Aktivieren* nor *Neu veröffentlichen* for them; *Activate* stopped with "willhaben
+  offers no reactivation". Such an ad is now placed again as a new ad: text, category, attributes, photos and shipping
+  are copied, and so are the app's settings for it (automatic answers, minimum price, stock). A try that fails half-way
+  is finished on the next one instead of leaving a second copy.
+- **Never a second live ad.** A fresh ad still in willhaben's review (also "Passiv", no buttons, published less than
+  24 hours ago) is not copied – *Activate* says to try again after the review – and neither is a sold or reserved one.
+- An older passive ad shows as *Passiv* in the list instead of *In review* for good.
+- Not yet tried on the live site: the first activation of such an ad is the test.
+
+### Documentation
+
+- The README gives the project at a glance – what it does, the supported sites, quick start, settings, integrations,
+  privacy and development. The details moved, unchanged, to `docs/features.md` (every feature, the settings, what is
+  live-tested), `docs/integrations.md` (Home Assistant, MCP, AI agent interface) and `docs/vpn.md`.
+
 ## [SecondHandler 0.5.8](https://github.com/lumascet/SecondHandler/releases/tag/v0.5.8)
 
 A small release for a dashboard behind a reverse proxy that asks for a client certificate (mTLS): Telegram gets an
