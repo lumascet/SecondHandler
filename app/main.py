@@ -2505,6 +2505,13 @@ async def myads_vinted_publish(request: Request, ad_id: str):
     return _queued(request, 1 if crosspost.enqueue_publish(ad_id) else 0)
 
 
+@app.post("/myads/{ad_id}/vinted/photos")
+async def myads_vinted_photos(request: Request, ad_id: str):
+    """The Vinted item's photos replaced by the originals, as a background job (crosspost.refresh_photos)."""
+    from app.services import crosspost
+    return _queued(request, 1 if crosspost.enqueue_refresh_photos(ad_id) else 0)
+
+
 @app.post("/myads/{ad_id}/vinted/sync")
 async def myads_vinted_sync(request: Request, ad_id: str):
     from app.services import crosspost

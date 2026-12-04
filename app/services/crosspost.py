@@ -170,12 +170,7 @@ async def to_vinted(ad_id: str, job: jobs.Job | None = None) -> str:
     if len(title) < 5:
         raise vl.ListingError(t("Vinted needs a title of 5 characters at least"))
     with tempfile.TemporaryDirectory(prefix="wh-vinted-") as tmp:
-        files = []
-        for i, url in enumerate(plan["photos"][:vl.MAX_PHOTOS], 1):
-            p = await ad_images.download(url, Path(tmp), f"foto{i}")
-            if p is None:
-                raise vl.ListingError(t("Photo {i} of the ad could not be loaded", i=i))
-            files.append(str(p))
+        files = await _photo_files(ad_id, plan["photos"], Path(tmp))
         step(t("Opening Vinted's upload page"))
         async with vl.Upload() as up:
             tree = await up.catalogs()
@@ -232,6 +227,91 @@ async def to_vinted(ad_id: str, job: jobs.Job | None = None) -> str:
         return t("Saved as a draft on Vinted ({path}) – not found in the list afterwards, please check on Vinted",
                  path=path)
     return t("Saved as a draft on Vinted: {path}", path=path) + (f" – {note}" if note else "")
+
+
+ORIGINAL_MAX_SIDE = 2560     # an original photo for Vinted, scaled down to this (its upload takes up to ~10 MB)
+ORIGINAL_QUALITY = 92
+
+
+def original_photos(ad_id: str) -> list[str]:
+    """The photos of the draft the ad was published from, as uploaded (willhaben keeps its own copies compressed to
+    about 100 KB): [] when the ad came from elsewhere or the files are gone."""
+    from app.db import AdDraft
+    with session() as db:
+        d = db.exec(select(AdDraft).where(AdDraft.wh_ad_id == str(ad_id), AdDraft.status == "published")
+                    .order_by(col(AdDraft.id).desc())).first()
+        paths = list(d.image_paths or []) if d is not None else []
+    return [p for p in paths if Path(p).is_file()]
+
+
+def _scaled(src: str, folder: Path, name: str) -> str:
+    """An original photo as a JPEG of at most ORIGINAL_MAX_SIDE px, upright (EXIF), high quality."""
+    from PIL import Image, ImageOps
+    out = folder / f"{name}.jpg"
+    with Image.open(src) as im:
+        im = ImageOps.exif_transpose(im).convert("RGB")
+        im.thumbnail((ORIGINAL_MAX_SIDE, ORIGINAL_MAX_SIDE), Image.Resampling.LANCZOS)
+        im.save(out, "JPEG", quality=ORIGINAL_QUALITY, optimize=True)
+    return str(out)
+
+
+async def _photo_files(ad_id: str, urls: list[str], folder: Path) -> list[str]:
+    """The ad's photos for Vinted: the originals of its draft when there are, else willhaben's (downloaded)."""
+    from app.services import ad_images
+    if originals := original_photos(ad_id):
+        return [_scaled(p, folder, f"foto{i}") for i, p in enumerate(originals[:vl.MAX_PHOTOS], 1)]
+    files = []
+    for i, url in enumerate(urls[:vl.MAX_PHOTOS], 1):
+        p = await ad_images.download(url, folder, f"foto{i}")
+        if p is None:
+            raise vl.ListingError(t("Photo {i} of the ad could not be loaded", i=i))
+        files.append(str(p))
+    return files
+
+
+async def refresh_photos(ad_id: str) -> str:
+    """The Vinted item's photos replaced by the originals (the draft's, else willhaben's current ones), in their
+    order; text, price and the rest stay as they are on Vinted."""
+
+    from app.willhaben import insert
+    from app.willhaben.session import get_session
+    v = _linked([ad_id]).get(ad_id)
+    if not v or not v.get("id"):
+        raise vl.ListingError(t("Not on Vinted yet"))
+    urls = [] if original_photos(ad_id) else (await insert.copy_plan(get_session(), ad_id))["photos"]
+    with tempfile.TemporaryDirectory(prefix="wh-vinted-") as tmp:
+        files = await _photo_files(ad_id, urls, Path(tmp))
+        if not files:
+            raise vl.ListingError(t("The ad has no photos"))
+        async with vl.Upload() as up:
+            current = await up.open_edit(v["id"])
+            photo_ids = await up.photos(files)
+            body = vl.edit_body({**current, "photo_ids": photo_ids}, up.session_id or vl.new_session_id())
+            await up.save_item(v["id"], body)
+    _set(ad_id, error=None, checked=utcnow().isoformat())
+    return t("{n} photos replaced on Vinted", n=len(files))
+
+
+def enqueue_refresh_photos(ad_id: str) -> bool:
+    """"Photos again" on the Vinted line as a background job. False: another action of the ad waits."""
+    from app.services.my_ads import _mark, _unmark
+
+    row = _mark(ad_id, "vinted")
+    if row is None:
+        return False
+
+    async def run(job: jobs.Job) -> str:
+        try:
+            return await refresh_photos(ad_id)
+        except Exception as e:
+            _set(ad_id, error=t("Photos not replaced: {error}", error=e))
+            raise
+        finally:
+            _unmark(ad_id)
+
+    jobs.submit("myads-vinted", t("„{title}“: photos on Vinted", title=(row.heading or ad_id)[:60]), run,
+                current=f"ad:{ad_id}", on_cancel=lambda: _unmark(ad_id), quiet=True)
+    return True
 
 
 def enqueue(ad_id: str) -> bool:

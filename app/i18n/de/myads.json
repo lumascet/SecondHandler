@@ -50,5 +50,13 @@
  "Main image": "Hauptbild",
  "Make this the main image": "Als Hauptbild verwenden",
  "Tap a photo to make it the main image.": "Tippe auf ein Foto, um es zum Hauptbild zu machen.",
- "The main image can no longer be changed": "Das Hauptbild kann nicht mehr geändert werden"
+ "The main image can no longer be changed": "Das Hauptbild kann nicht mehr geändert werden",
+ "Photos again": "Fotos neu hochladen",
+ "Replace the photos on Vinted with your originals (the ones you uploaded here; willhaben keeps only compressed copies)": "Die Fotos auf Vinted durch deine Originale ersetzen (die du hier hochgeladen hast; willhaben behält nur komprimierte Kopien)",
+ "hidden by Vinted – its item page says why": "von Vinted ausgeblendet – die Artikelseite nennt den Grund",
+ "Not on Vinted yet": "Noch nicht auf Vinted",
+ "The ad has no photos": "Die Anzeige hat keine Fotos",
+ "{n} photos replaced on Vinted": "{n} Fotos auf Vinted ersetzt",
+ "Photos not replaced: {error}": "Fotos nicht ersetzt: {error}",
+ "„{title}“: photos on Vinted": "„{title}“: Fotos auf Vinted"
 }
