@@ -25,8 +25,9 @@
     <button type="button" class="btn btn-xs btn-primary" hx-post="/agents/{{ agent_id }}/refine/apply" hx-include="closest [data-refine-proposal]" hx-target="closest [id^=refine-]" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-disabled-elt="this"
             onclick="const f = this.closest('form'), b = f && f.querySelector('textarea[name=screen_brief]'), s = f && f.querySelector('input[name=screen_on]'); if (b) { b.value = this.closest('[data-refine-proposal]').querySelector('[data-refine-brief]').textContent; b.dispatchEvent(new Event('input', {bubbles: true})); } if (s && !s.checked) s.click();">{{ _("Apply to agent") }}</button>
     <button type="button" class="btn btn-xs" hx-post="/agents/{{ agent_id }}/refine" hx-include="closest [data-refine-proposal]" hx-target="closest [id^=refine-]" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-disabled-elt="this"><span class="loading loading-spinner loading-xs hidden busy:inline-block"></span>{{ _("Revise with my feedback") }}</button>
+    {# removed only once the dismiss went out: an element taken out first sends no request #}
     <button type="button" class="btn btn-xs btn-ghost" hx-post="/agents/{{ agent_id }}/refine/dismiss" hx-swap="none" hx-select="unset" hx-select-oob="unset"
-            onclick="this.closest('[data-refine-proposal]').remove()">{{ _("Discard") }}</button>
+            hx-on::after-request="this.closest('[data-refine-proposal]').remove()">{{ _("Discard") }}</button>
   </div>
 </div>
 {% endif %}
