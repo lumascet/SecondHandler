@@ -53,7 +53,7 @@ async def test_a_search_goes_through_the_api_with_the_sites_filters(api):
     ad = page.ads[0]
     assert (ad.price, ad.old_price, ad.shipping_price, ad.shipping) == (649.0, 699.0, 4.99, "ship")
     assert ad.item_condition == "used" and ad.location == "1070" and ad.url == "https://www.ebay.at/itm/366123456789"
-    assert ad.image_url.endswith("s-l500.jpg")
+    assert ad.image_url.endswith("s-l960.jpg")
     search = next(r for r in api if r.url.path.endswith("/search"))
     q = search.url.params
     assert q["q"] == "mac mini m4" and q["sort"] == "newlyListed" and q["limit"] == "50"

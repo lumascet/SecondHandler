@@ -46,7 +46,7 @@ def test_deal_threads_become_listings():
     assert first.price == 19.92 and first.price_display == "19,92 €" and first.old_price == 28.8
     assert first.location == "EKE Case" and first.is_private is None and first.ref == "preisjaeger:369807"
     assert first.url.startswith("https://www.preisjaeger.at/deals/eke-case-20-der-ecken") and first.url.endswith("-369807")
-    assert first.image_url == "https://static.preisjaeger.at/threads/raw/6OsLn/369807_1/re/300x300/qt/60/369807_1.jpg"
+    assert first.image_url == "https://static.preisjaeger.at/threads/raw/6OsLn/369807_1/re/768x768/qt/80/369807_1.jpg"
     assert first.published_at == from_epoch(1791200337) and first.body.startswith("420°") and "Elektronik" in first.body
     assert voucher.price is None and voucher.old_price is None and "Voucher code FinalCall" in voucher.body
     assert voucher.price_display == "−30 %" and voucher.image_url is None

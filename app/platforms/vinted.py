@@ -99,7 +99,7 @@ def parse_listing(item: dict[str, Any], host: str = HOST) -> Listing:
                    old_price=price if shown is not None and price is not None and shown < price else None,
                    location=None, postcode=None, state=None, published_at=None, changed_at=None, end_date=None,
                    url=url if url.startswith("http") else f"https://{host}{url}",
-                   image_url=p.get("thumbnailUrl") or (photos[0] if photos else None),
+                   image_url=(photos[0] if photos else None) or p.get("thumbnailUrl"),   # 800 px, not the 310 preview
                    is_private=(not user.get("isBusiness")) if "isBusiness" in user else None, is_bumped=None,
                    status="reserved" if (p.get("is_reserved") or p.get("isReserved") or item.get("is_reserved"))
                    else "active", platform="vinted", item_condition=item_condition,

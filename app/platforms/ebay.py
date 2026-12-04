@@ -181,7 +181,7 @@ def parse_card(card: str, now: datetime | None = None) -> Listing | None:
     return Listing(ad_id=ad_id, heading=title, body=" · ".join(f for f in facts if f) or None, price=price,
                    price_display=display, old_price=before if before and price is not None and before > price else None,
                    location=abroad, postcode=None, state=None, published_at=when, changed_at=None, end_date=None,
-                   url=f"{WEB}/itm/{ad_id}", image_url=re.sub(r"/s-l\d+\.", "/s-l500.", image) if image else None,
+                   url=f"{WEB}/itm/{ad_id}", image_url=re.sub(r"/s-l\d+\.", "/s-l960.", image) if image else None,
                    is_private=is_private, is_bumped=None, status="active", platform="ebay",
                    item_condition=item_condition, item_condition_label=item_condition_label,
                    shipping_price=ship_price, shipping=ship_kind)

@@ -76,6 +76,8 @@ def parse_summary(ad: dict[str, Any]) -> AdSummary:
     image = images[0].get("mainImageUrl") if images else None
     if not image and _first(a, "MMO"):
         image = f"https://cache.willhaben.at/mmo/{_first(a, 'MMO')}"
+    if image:       # the list's preview ("_hoved", ~10 KB) -> the photo itself, as the ad page shows it (12-04)
+        image = re.sub(r"_(?:hoved|thumb)(\.\w+)$", r"\1", image)
     price_raw = _first(a, "PRICE/AMOUNT") or _first(a, "PRICE")
     private = _first(a, "ISPRIVATE")
     item_condition, item_condition_label = condition.willhaben_list(_first(a, "categorytreeattributeids"))

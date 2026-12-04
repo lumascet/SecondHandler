@@ -178,3 +178,11 @@ def test_detail_handover_from_the_ad_page():
     assert _handover({"advertisingParameters": {"Uebergabe": ["Selbstabholung"]}}) == "pickup"
     assert _handover({"advertisingParameters": {"Uebergabe": ["Selbstabholung"], "payliveryEnabled": ["true"]}}) == "ship"
     assert _handover({"advertisingParameters": {}}) is None
+
+
+def test_a_list_image_is_the_photo_not_its_preview():
+    """willhaben's list names the "_hoved" preview (about 10 KB); the hit shows the photo itself, as the ad page."""
+    from app.willhaben.parse import parse_summary
+    ad = {"id": "1", "attributes": {"attribute": []},
+          "advertImageList": {"advertImage": [{"mainImageUrl": "https://cache.willhaben.at/mmo/9/211/985/6609_17_hoved.avif"}]}}
+    assert parse_summary(ad).image_url == "https://cache.willhaben.at/mmo/9/211/985/6609_17.avif"

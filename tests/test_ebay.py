@@ -44,7 +44,7 @@ def test_result_cards_become_listings():
     assert first.heading == "Apple iPhone 13 – Top Zustand – 100 % Akkukapazität" and first.ref == f"ebay:{IDS[0]}"
     assert first.price == 229.99 and first.price_display == "229,99 €" and first.is_private is True
     assert first.published_at == datetime(2026, 10, 9, 23, 33, tzinfo=ebay.VIENNA) and first.location is None
-    assert first.url == f"https://www.ebay.at/itm/{IDS[0]}" and first.image_url.endswith("/s-l500.webp")
+    assert first.url == f"https://www.ebay.at/itm/{IDS[0]}" and first.image_url.endswith("/s-l960.webp")
     assert first.body == "Refurbished · +EUR 6,99 Versand · Seller verkaeufer-1, 100% positiv (1)"
     assert shop.is_private is False and "Kostenloser Versand" in shop.body
     assert offer.body.startswith("Gebraucht · oder Preisvorschlag · Kostenlose Abholung")

@@ -180,7 +180,7 @@ def _place(loc: dict[str, Any] | None) -> str | None:
 
 def _image(url: str | None) -> str | None:
     import re
-    return re.sub(r"/s-l\d+\.", "/s-l500.", url) if url else None
+    return re.sub(r"/s-l\d+\.", "/s-l960.", url) if url else None
 
 
 def listing(it: dict[str, Any]) -> Listing | None:

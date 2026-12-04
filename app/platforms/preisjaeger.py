@@ -98,8 +98,11 @@ def _sign(method: str, url: str, params: dict[str, str]) -> tuple[str, str]:
 def _image(th: dict[str, Any]) -> str | None:
     img = th.get("image")
     if isinstance(img, dict) and (img.get("uri") or img.get("large_uri")):
-        return img.get("uri") or img.get("large_uri")
-    return th.get("icon_list_url") or None
+        url = img.get("uri") or img.get("large_uri")
+    else:
+        url = th.get("icon_list_url") or None
+    # the list's 234x330 at quality 60 -> 768 px at 80 (the image server scales by the path)
+    return re.sub(r"/re/\d+x\d+/qt/\d+/", "/re/768x768/qt/80/", url) if url else None
 
 
 def parse_listing(th: dict[str, Any]) -> Listing:
