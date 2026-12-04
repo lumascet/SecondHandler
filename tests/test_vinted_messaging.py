@@ -344,3 +344,25 @@ async def test_an_older_browser_copy_gets_the_jars_newer_token(monkeypatch, tmp_
                    {"name": "refresh_token_web", "value": "r-old", "domain": ".vinted.at", "path": "/"}])
     async with vm.browser_turn(SimpleNamespace(context=ctx)):
         assert ctx.store["refresh_token_web"]["value"] == "r-jar"            # the jar's refreshed one goes in
+
+
+async def test_a_turn_refreshes_an_expiring_token_first(monkeypatch, tmp_path):
+    """No refresh may run during a browser turn: a token about to expire was handed to the upload page as it was, and
+    Vinted's first API call answered 401 (12-04). The turn refreshes it first; a fresh one is handed over as it is."""
+    import time as _time
+    monkeypatch.setattr(vm, "_state_path", lambda: tmp_path / "v.json")
+    refreshed = []
+
+    async def refresh():
+        refreshed.append(vm._jar["access_token_web"])
+        vm._jar["access_token_web"] = _jwt(int(_time.time()))           # Vinted's new token, valid for 2 h
+        return True
+    monkeypatch.setattr(vm, "_refresh_locked", refresh)
+    vm._jar.update({"access_token_web": _jwt(int(_time.time()) - 7150), "refresh_token_web": "r"})   # 50 s left
+    ctx = TurnCtx([{"name": "access_token_web", "value": "old", "domain": ".vinted.at", "path": "/"}])
+    async with vm.browser_turn(SimpleNamespace(context=ctx)):
+        handed = ctx.store["access_token_web"]["value"]
+    assert len(refreshed) == 1 and vm._expires(handed) > _time.time() + 3600     # the page got the fresh token
+    async with vm.browser_turn(SimpleNamespace(context=ctx)):
+        pass
+    assert len(refreshed) == 1                                                    # fresh: not refreshed again

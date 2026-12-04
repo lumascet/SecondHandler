@@ -25,6 +25,7 @@ import contextlib
 import json
 import logging
 import os
+import time
 from contextvars import ContextVar
 from typing import Any, AsyncIterator, Callable
 
@@ -66,6 +67,7 @@ async def browser_turn(sess: Any) -> AsyncIterator[None]:
     async with _lock():
         tok = _turn.set(True)
         try:
+            await _fresh_for_turn()
             await _push_to_browser(sess)
             yield
         finally:
@@ -118,6 +120,35 @@ async def _take_back(sess: Any) -> None:
         if _issued(browser_tok) < _issued(_jar.get("access_token_web")):
             return
     await seed_from_browser(sess)
+
+
+TURN_MARGIN_S = 120        # a token expiring within this is refreshed before a browser turn borrows it
+
+
+def _expires(token: str | None) -> float:
+    """When an access token (a JWT) expires (its exp); 0 when it is none or unreadable."""
+    import base64
+    try:
+        part = (token or "").split(".")[1]
+        return float(json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))).get("exp") or 0)
+    except (IndexError, ValueError, TypeError, AttributeError):
+        return 0.0
+
+
+async def _fresh_for_turn() -> None:
+    """Before a browser turn (the lock held): a jar token that expired or is about to is refreshed first. In a turn no
+    refresh may run, so a page (the Vinted upload) got the stale token and Vinted's first API call answered 401
+    (12-04: "HTTP 401 for catalogs", the jar refreshed itself 13 s later)."""
+    _load_once()
+    tok = _jar.get("access_token_web")
+    exp = _expires(tok)
+    if not _logged_in() or not exp or exp - time.time() > TURN_MARGIN_S or tok in _dead:
+        return
+    try:
+        res = await _refresh_locked()
+        log.info("vinted: token refreshed before a browser turn (%s)", "ok" if res else res)
+    except Exception as e:  # noqa: BLE001 - the page still loads; its own 401 says the rest
+        log.info("vinted: token not refreshed before a browser turn: %s", e)
 
 
 def _issued(token: str | None) -> float:
