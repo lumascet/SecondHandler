@@ -148,7 +148,6 @@ def _set(ad_id: str, **fields: Any) -> None:
 
 async def to_vinted(ad_id: str, job: jobs.Job | None = None) -> str:
     """Save the own ad `ad_id` as a draft on Vinted. Returns the result line; raises with the reason."""
-    from app.services import ad_images
     from app.willhaben import insert
     from app.willhaben.session import get_session
 

@@ -559,7 +559,7 @@ def originals_map(ad_id: str, refs: list[str]) -> dict[str, str]:
                     .order_by(col(AdDraft.id).desc())).first()
         draft = list(d.image_paths or []) if d is not None else []
     if not stored and draft and len(draft) == len(refs):
-        stored = dict(zip(refs, draft))
+        stored = dict(zip(refs, draft, strict=True))
     return {r: p for r, p in stored.items() if r in refs and Path(p).is_file()}
 
 
@@ -660,7 +660,7 @@ async def set_photos(ad_id: str, order: list[str], new_photos: list[tuple[str, b
     new_refs = [i["reference"] for i in result if i.get("reference") not in before]
     new_idx = [int(o[4:]) for o in order if o.startswith("new:")]
     keep = _originals_dir(ad_id)
-    for ref, idx in zip(new_refs, new_idx):
+    for ref, idx in zip(new_refs, new_idx, strict=False):
         src = (originals or [None] * len(new_photos))[idx] if idx < len(new_photos) else None
         if src is not None and Path(src).is_file():
             keep.mkdir(parents=True, exist_ok=True)
