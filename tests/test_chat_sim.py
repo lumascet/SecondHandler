@@ -230,7 +230,7 @@ def test_simulator_page(backend):
         assert "Recognises the scam" in page
         c.post(f"/simulator/{sid}/rate/1", data={"rating": "down", "note": "zu knapp"})
         assert chat_sim.get(sid).turns[1]["rating"] == "down"
-        assert "/simulator" in c.get("/chats").text
+        assert "/simulator" in c.get("/settings/claude").text     # its home (12-06), no longer a button in the chat list
         c.post(f"/simulator/{sid}/delete")
         assert chat_sim.get(sid) is None
         assert "Pick or start a test chat" in c.get("/simulator").text

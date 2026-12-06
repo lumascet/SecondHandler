@@ -1,16 +1,19 @@
 {# a hit card's status line: what the site said when the ad was last loaded (sync button, ad viewer) and how old the
    local data is (last listed by a search, status checked). The sync button swaps the line it sits in (POST
-   /hits/{id}/sync): the card's and the ad viewer's (over the hits page, both are on the page) stay apart. #}
+   /hits/{id}/sync): the card's and the ad viewer's (over the hits page, both are on the page) stay apart.
+   card: the hit card's line (12-06 design) – "still online" goes unsaid, the sync button is the phone's (wider screens
+   have "Sync" in the card's row of buttons). #}
 {% import "_ui.html" as ui %}
 {% set st = h.site_status %}
 {% set ages = _("listed {ago}", ago=h.last_seen_at|ago) ~ ((' · ' ~ _("checked {ago}", ago=h.status_checked_at|ago)) if h.status_checked_at else '') %}
 <div data-hit-status="{{ h.id }}" class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-muted" title="{{ ages }}">
   {%- if st and st != 'active' %}{{ ui.pill({'sold': _('sold'), 'reserved': _('reserved'), 'expired': _('expired'), 'gone': _('no longer online')}.get(st, st), 'warn' if st == 'reserved' else 'bad', true) }}
+  {%- elif st == 'active' and card %}{# online: nothing to say on a card #}
   {%- elif st == 'active' %}<span class="inline-flex items-center gap-1 text-success"><span class="size-1.5 rounded-full bg-current"></span>{{ _('still online') }}</span>
   {#- no status yet: when a search last listed it – unless that is just when it was found (the line above says so) #}
   {%- elif h.last_seen_at and h.first_seen_at and (h.last_seen_at - h.first_seen_at).total_seconds() > 300 %}<span>{{ _("listed {ago}", ago=h.last_seen_at|ago) }}</span>{% endif %}
   {%- if sync_error %}<span class="text-error">· {{ sync_error }}</span>{% endif %}
   {%- if can_sync %}
-  <button type="button" class="btn btn-ghost btn-xs ml-auto h-6 min-h-6 gap-1 px-1.5 font-medium busy:opacity-60" hx-post="/hits/{{ h.id }}/sync" hx-target="closest [data-hit-status]" hx-swap="outerHTML" hx-disabled-elt="this" title="{{ _('Load the ad from its site now: still online, reserved or sold?') }}" aria-label="{{ _('Sync') }}">{{ ui.icon('refresh', 13, 2, 'busy:animate-spin') }}<span class="max-sm:hidden">{{ _("Sync") }}</span></button>
+  <button type="button" class="btn btn-ghost btn-xs ml-auto h-6 min-h-6 gap-1 px-1.5 font-medium busy:opacity-60{{ ' sm:hidden' if card else '' }}" hx-post="/hits/{{ h.id }}/sync{{ '?card=1' if card else '' }}" hx-target="closest [data-hit-status]" hx-swap="outerHTML" hx-disabled-elt="this" title="{{ _('Load the ad from its site now: still online, reserved or sold?') }}" aria-label="{{ _('Sync') }}">{{ ui.icon('refresh', 13, 2, 'busy:animate-spin') }}<span>{{ _("Sync") }}</span></button>
   {%- endif %}
 </div>

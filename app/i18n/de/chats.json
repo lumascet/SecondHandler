@@ -254,5 +254,9 @@
  "the last read failed": "das letzte Lesen schlug fehl",
  "checked every 20 s, last {time}": "alle 20 s geprüft, zuletzt {time}",
  "paused in the quiet hours": "in der Ruhezeit pausiert",
- "Replaced by a newer draft": "Durch einen neueren Entwurf ersetzt"
+ "Replaced by a newer draft": "Durch einen neueren Entwurf ersetzt",
+ "Info": "Info",
+ "open on {site}": "auf {site} öffnen",
+ "Done": "Erledigt",
+ "Your turn": "Du bist dran"
 }

@@ -1480,8 +1480,9 @@ async def hit_image_n(hit_id: int, n: int):
 
 
 @app.post("/hits/{hit_id}/sync", response_class=HTMLResponse)
-async def hit_sync(request: Request, hit_id: int):
-    """A hit card's sync button: the ad's status from its site now (sold, reserved, gone …); the card's status line."""
+async def hit_sync(request: Request, hit_id: int, card: bool = False):
+    """A hit card's sync button: the ad's status from its site now (sold, reserved, gone …); the card's status line
+    (`card`: the hit card's, which leaves "still online" unsaid)."""
     error = None
     try:
         h = await search_agents_svc.check_hit(hit_id)
@@ -1492,7 +1493,7 @@ async def hit_sync(request: Request, hit_id: int):
     if h is None:
         raise HTTPException(404)
     return templates.TemplateResponse(request, "_hit_status.html", {"h": h, "sync_error": error,
-                                                                    "can_sync": _can_sync(h)})
+                                                                    "can_sync": _can_sync(h), "card": card})
 
 
 def _can_sync(h: Hit) -> bool:

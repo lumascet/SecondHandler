@@ -25,8 +25,7 @@
     <div class="mb-2.5 flex items-center justify-between gap-2">
       <h1 class="text-xl">{{ _("Chats") }}</h1>
       <div class="flex shrink-0 gap-1.5">
-        <a href="/simulator" class="btn btn-sm" title="{{ _('Test the automatic answers') }}">{{ ui.icon('bot', 14) }}<span>{{ _("Simulator") }}</span></a>
-        <button type="button" class="btn btn-sm" id="chat-select" @click="mode(!selecting)">{{ _("Select") }}</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="chat-select" @click="mode(!selecting)" :class="selecting && 'btn-active'">{{ _("Select") }}</button>
         {# background job (lane chat): the list updates itself as conversations come in #}
         <form method="post" action="/chats/sync" x-data="{ busy: false }" @submit="busy = true"
               hx-post="/chats/sync" hx-swap="none" @htmx:after-request="busy = false">
@@ -40,35 +39,38 @@
     {% set vl = vinted_live() if has_vinted else none %}
     {% set kl = ka_live() if ka_on else none %}
     <div id="chat-live-state" class="mb-3 flex items-center gap-3{{ '' if (wh_on or has_vinted or ka_on) else ' hidden' }}">
-      {% if wh_on %}{% set wl = live.state == 'connected' %}<span class="inline-flex {{ 'text-success' if wl else 'text-error' }}" data-live-site="willhaben" data-live="{{ 1 if wl else 0 }}" role="img"
-        title="willhaben: {{ _('live since {time}', time=live.since|local('%H:%M')) if wl else (_('Live chat off · polls every few minutes') if live.state == 'off' else live.state) }}" aria-label="willhaben: {{ 'live' if wl else live.state }}">{{ ui.icon('site-willhaben', 18) }}<span class="ml-1 text-[12.5px]">{{ 'online' if wl else 'offline' }}</span></span>{% endif %}
-      {% if vl %}{% set vlive = vl.state == 'connected' %}<span class="inline-flex {{ 'text-success' if vlive else 'text-error' }}" data-live-site="vinted" data-vinted-live data-live="{{ 1 if vlive else 0 }}" role="img"
-        title="Vinted: {{ _('live since {time}', time=vl.since|local('%H:%M')) if vlive else (_('not logged in') if vl.state == 'logged out' else _('not connected') if vl.state == 'off' else vl.state) }}" aria-label="Vinted: {{ 'live' if vlive else vl.state }}">{{ ui.icon('site-vinted', 18) }}<span class="ml-1 text-[12.5px]">{{ 'online' if vlive else 'offline' }}</span></span>{% endif %}
+      {% if wh_on %}{% set wl = live.state == 'connected' %}<span class="inline-flex items-center {{ 'text-success' if wl else 'text-error' }}" data-live-site="willhaben" data-live="{{ 1 if wl else 0 }}" role="img"
+        title="willhaben: {{ _('live since {time}', time=live.since|local('%H:%M')) if wl else (_('Live chat off · polls every few minutes') if live.state == 'off' else live.state) }}" aria-label="willhaben: {{ 'live' if wl else live.state }}"><span class="size-2 rounded-full bg-current"></span><span class="ml-1.5 text-[12.5px] {{ 'text-muted' if wl else '' }}">willhaben{% if not wl %} {{ _("offline") }}{% endif %}</span></span>{% endif %}
+      {% if vl %}{% set vlive = vl.state == 'connected' %}<span class="inline-flex items-center {{ 'text-success' if vlive else 'text-error' }}" data-live-site="vinted" data-vinted-live data-live="{{ 1 if vlive else 0 }}" role="img"
+        title="Vinted: {{ _('live since {time}', time=vl.since|local('%H:%M')) if vlive else (_('not logged in') if vl.state == 'logged out' else _('not connected') if vl.state == 'off' else vl.state) }}" aria-label="Vinted: {{ 'live' if vlive else vl.state }}"><span class="size-2 rounded-full bg-current"></span><span class="ml-1.5 text-[12.5px] {{ 'text-muted' if vlive else '' }}">Vinted{% if not vlive %} {{ _("offline") }}{% endif %}</span></span>{% endif %}
       {# Kleinanzeigen has no live stream: online while its inbox checks (every 20 s) work #}
-      {% if kl %}{% set klive = kl.state == 'connected' %}<span class="inline-flex {{ 'text-success' if klive else 'text-muted' if kl.state == 'quiet' else 'text-error' }}" data-live-site="kleinanzeigen" data-live="{{ 1 if klive else 0 }}" role="img"
-        title="Kleinanzeigen: {{ _('checked every 20 s, last {time}', time=kl.last_ok|local('%H:%M')) if klive else (_('paused in the quiet hours') if kl.state == 'quiet' else _('not logged in') if kl.state == 'logged out' else _('not read yet') if kl.state == 'off' else _('not read lately') if kl.state == 'stale' else _('the last read failed')) }}" aria-label="Kleinanzeigen: {{ 'online' if klive else kl.state }}">{{ ui.icon('site-kleinanzeigen', 18) }}<span class="ml-1 text-[12.5px]">{{ 'online' if klive else 'pause' if kl.state == 'quiet' else 'offline' }}</span></span>{% endif %}
+      {% if kl %}{% set klive = kl.state == 'connected' %}<span class="inline-flex items-center {{ 'text-success' if klive else 'text-muted' if kl.state == 'quiet' else 'text-error' }}" data-live-site="kleinanzeigen" data-live="{{ 1 if klive else 0 }}" role="img"
+        title="Kleinanzeigen: {{ _('checked every 20 s, last {time}', time=kl.last_ok|local('%H:%M')) if klive else (_('paused in the quiet hours') if kl.state == 'quiet' else _('not logged in') if kl.state == 'logged out' else _('not read yet') if kl.state == 'off' else _('not read lately') if kl.state == 'stale' else _('the last read failed')) }}" aria-label="Kleinanzeigen: {{ 'online' if klive else kl.state }}"><span class="size-2 rounded-full bg-current"></span><span class="ml-1.5 text-[12.5px] {{ 'text-muted' if klive or kl.state == 'quiet' else '' }}">Kleinanzeigen{% if kl.state == 'quiet' %} {{ _("paused") }}{% elif not klive %} {{ _("offline") }}{% endif %}</span></span>{% endif %}
     </div>
     {# the filters swap the list (and themselves) and keep the open chat; the address follows #}
     <div id="chat-filters" hx-boost="true" hx-target="#chat-list-items" hx-select="#chat-list-items" hx-swap="outerHTML" hx-select-oob="#chat-filters" hx-push-url="true">
-    {% if (multi_site and wh_on) or site_filter %}{# which site's chats: all, willhaben's, Vinted's, Kleinanzeigen's #}
-    <div class="mb-2" data-chat-site>{{ ui.seg([
-         (chats_url(site=none), _("All platforms"), none, not site_filter),
-         (chats_url(site='willhaben'), 'willhaben', none, site_filter == 'willhaben')]
-         + ([(chats_url(site='vinted'), 'Vinted', none, site_filter == 'vinted')] if has_vinted else [])
-         + ([(chats_url(site='kleinanzeigen'), 'Kleinanzeigen', none, site_filter == 'kleinanzeigen')] if ka_on else []),
-         'text-[13px]') }}</div>
-    {% endif %}
     {{ ui.seg([
          (chats_url(role=none), _("All"), none, not role_filter),
          (chats_url(role='seller'), _("Selling"), none, role_filter == 'seller'),
          (chats_url(role='buyer'), _("Buying"), none, role_filter == 'buyer')], 'text-[13px]') }}
-    {# which chats: every one, unread ones, those where the other person wrote last, those with an answer drafted #}
-    <div class="mt-2 flex flex-wrap gap-1.5 text-[12.5px]" data-chat-show>
-      {# "awaiting my reply": my move – they wrote last, or my answer waits as a draft (the sidebar's yellow count) #}
-      {% for v, label in [(none, _("Open chats")), ('unread', _("Unread")), ('reply', _("Awaiting my reply")), ('draft', _("Draft ready")), ('finished', _("Finished")), ('all', _("All"))] %}
-      <a href="{{ chats_url(show=v) }}" class="rounded-full border px-2.5 py-0.5 no-underline {{ 'border-primary bg-brand-soft text-primary' if v == show_filter else 'border-base-300 text-muted hover:text-base-content' }}">{{ label }}</a>
-      {% endfor %}
-    </div>
+    {# which chats and from which platform: labelled dropdowns (design 12-06) – unread, awaiting my reply and draft
+       overlap, so they are no tabs; a change swaps the list like the tabs (the address follows) #}
+    <form method="get" action="{{ '/chats/' ~ conv.id if has_detail else '/chats' }}" class="mt-2 flex flex-wrap gap-2" data-chat-show
+          hx-get="{{ '/chats/' ~ conv.id if has_detail else '/chats' }}" hx-trigger="change">
+      {% if role_filter %}<input type="hidden" name="role" value="{{ role_filter }}">{% endif %}
+      {% if show_hidden %}<input type="hidden" name="show_hidden" value="1">{% endif %}
+      <label class="select select-sm w-auto bg-base-100"><span class="label">{{ _("Showing") }}</span>
+        <select name="show" aria-label="{{ _('Showing') }}">
+          {% for v, label in [('', _("Open chats")), ('unread', _("Unread")), ('reply', _("Awaiting my reply")), ('draft', _("Draft ready")), ('finished', _("Finished")), ('all', _("All"))] %}<option value="{{ v }}" {% if (show_filter or '') == v %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></label>
+      {% if (multi_site and wh_on) or site_filter %}
+      <label class="select select-sm w-auto bg-base-100" data-chat-site><span class="label">{{ _("Platform") }}</span>
+        <select name="site" aria-label="{{ _('Platform') }}">
+          {% for v, label in [('', _("all")), ('willhaben', 'willhaben')] + ([('vinted', 'Vinted')] if has_vinted else []) + ([('kleinanzeigen', 'Kleinanzeigen')] if ka_on else []) %}<option value="{{ v }}" {% if (site_filter or '') == v %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select></label>
+      {% endif %}
+      <noscript><button class="btn btn-sm">{{ _("Show") }}</button></noscript>
+    </form>
     </div>
   </div>
 
@@ -111,8 +113,9 @@
       <span class="flex flex-col items-end gap-1 pt-[18px]">
         {# blue number: unread here; yellow dot: they wrote last, my answer is due (the sidebar's two badges) #}
         {% if unread_by_chat.get(c.id) %}<span class="badge badge-primary badge-sm" title="{{ _('Unread messages') }}">{{ unread_by_chat[c.id] }}</span>{% endif %}
-        {% if c.id in waiting %}<span class="size-2.5 rounded-full bg-warning" data-awaiting title="{{ _('Awaiting my reply') }}"><span class="sr-only">{{ _("Awaiting my reply") }}</span></span>{% endif %}
-        {% if c.id in open_drafts %}{{ ui.pill(_("Draft"), 'ok', dot=false) }}{% endif %}
+        {# one signal per row (design rule 6, 12-06): a draft waiting says so; else my turn, if it is #}
+        {% if c.id in open_drafts %}<span {% if c.id in waiting %}data-awaiting {% endif %}title="{{ _('Awaiting my reply') if c.id in waiting else '' }}">{{ ui.pill(_("Draft"), 'warn') }}</span>
+        {% elif c.id in waiting %}<span data-awaiting title="{{ _('Awaiting my reply') }}">{{ ui.pill(_("Your turn"), 'warn') }}</span>{% endif %}
         {% if c.hidden_at %}{{ ui.pill(_("hidden"), '', dot=false) }}{% endif %}
         {% if c.id in finished %}<span data-finished>{{ ui.pill(_("Finished"), '', false, '', _("Marked finished by Claude") if c.finished_by == 'claude' else (_("Package delivered") if finished_why.get(c.id) == 'delivered' else '')) }}</span>{% endif %}
       </span>

@@ -306,7 +306,8 @@ def test_the_prompt_rates_against_the_geizhals_new_price():
 
 
 def test_hit_card_names_the_source_of_each_rating(client):  # noqa: F811
-    """The zone badge and Claude's verdict in the same colours, each after its source, the reason below."""
+    """One price pill per card (design 12-06): the Geizhals zone after its source; Claude's verdict and reason in the
+    line below."""
     agent = create_agent(URL)
     gh = {"name": "Raspberry Pi 5 Modell B, 4GB RAM", "url": "https://geizhals.at/x-a1.html", "price_from": 118.5,
           "checked": True}
@@ -317,12 +318,12 @@ def test_hit_card_names_the_source_of_each_rating(client):  # noqa: F811
         db.commit()
     page = client.get(f"/hits?agent_id={agent.id}").text
     card = page[page.index("data-ratings"):]
-    geizhals = card[:card.index('data-rating="claude"')]
+    geizhals = card[:card.index('data-claude-line')]
+    assert 'data-rating="claude"' not in card[:card.index("data-hit-meta")]                      # no second pill
     assert "bg-lvl-expensive" in geizhals and "Geizhals ✓ checked by Claude: Raspberry Pi 5" in geizhals   # its source
     assert ">expensive</span>" in geizhals and "101\xa0% of €\xa0118,50 new" in geizhals and 'title="checked by Claude"' in geizhals
-    claude = card[card.index('data-rating="geizhals"'):]
-    assert "bg-lvl-fair" in claude and "Claude&#39;s assessment" in claude and ">fair price</span>" in claude
-    assert 'title="Marktüblich für einen neuen Pi 5.">Marktüblich für einen neuen Pi 5.</p>' in page
+    claude = card[card.index('data-claude-line'):][:900]
+    assert ">fair price</span> – Marktüblich für einen neuen Pi 5.</p>" in claude
 
 
 def test_push_line_uses_first_sentence_only():

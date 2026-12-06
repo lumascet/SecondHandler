@@ -113,7 +113,7 @@ def test_the_sync_button_keeps_the_sites_status(monkeypatch):
         d.status = "reserved"
         fake.details = {"7": d}
         with TestClient(app) as c:
-            assert f'hx-post="/hits/{hid}/sync"' in c.get("/hits").text
+            assert f'hx-post="/hits/{hid}/sync?card=1"' in c.get("/hits").text
             html = c.post(f"/hits/{hid}/sync").text
             assert "reserved" in html and "checked" in html
             with session() as db:

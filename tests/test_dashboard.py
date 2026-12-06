@@ -130,7 +130,7 @@ def test_chat_composer_reads_top_down_and_groups_the_rewrites(client):
     revise = composer[composer.index("data-draft-revise"):]
     assert "Mit Claude überarbeiten" in revise
     assert f'action="/drafts/{d.id}/revise"' in revise and 'value="Nimm die 150 € an."' in revise
-    assert 'action="/chats/c1/draft"' in revise and 'name="hint"' in revise and "Neu entwerfen" in revise
+    assert 'action="/chats/c1/draft"' in revise and 'name="hint"' in revise and ">Überarbeiten<" in revise   # one word: Revise
     # nothing to rewrite with above the text and the send button any more
     before = composer[:composer.index("data-draft-revise")]
     assert 'name="hint"' not in before and 'name="instruction"' not in before

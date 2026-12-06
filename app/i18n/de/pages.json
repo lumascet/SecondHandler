@@ -246,5 +246,8 @@
  "To do": "Zu tun",
  "Nothing waits for you.": "Nichts wartet auf dich.",
  "expired ads": "abgelaufene Anzeigen",
- "expire in {n} days": "laufen in {n} Tagen ab"
+ "expire in {n} days": "laufen in {n} Tagen ab",
+ "Showing": "Zeigen",
+ "All seen": "Alle gesehen",
+ "Filter": "Filter"
 }

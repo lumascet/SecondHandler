@@ -3,14 +3,15 @@
 {% block content %}
 {# A filter with several choices (search agents, sites): a dropdown of checkboxes, "All" and "None" on top. Every one
    ticked (or none sent) = no filter; with none ticked nothing is sent until one is ticked again (the script below). #}
-{% macro multi(name, values, labels, chosen, all_label, n_label, aria) %}
+{% macro multi(name, values, labels, chosen, all_label, n_label, aria, counts=none) %}
 {% set picked = chosen|list %}{% set on = (picked if picked else values)|list %}
 <details class="relative max-sm:w-full" data-multi="{{ name }}">
-  <summary class="select select-sm w-auto min-w-[150px] max-w-[260px] cursor-pointer list-none bg-base-100 max-sm:w-full max-sm:min-w-0 max-sm:max-w-none" aria-label="{{ aria }}">
-    <span class="truncate">{% if not picked %}{{ all_label }}{% elif picked|length == 1 %}{% for v in values %}{% if v == picked[0] %}{{ labels[loop.index0] }}{% endif %}{% endfor %}{% else %}{{ n_label.replace('{n}', picked|length|string) }}{% endif %}</span></summary>
+  <summary class="select select-sm w-auto max-w-[260px] cursor-pointer list-none bg-base-100 max-sm:w-full max-sm:min-w-0 max-sm:max-w-none" aria-label="{{ aria }}">
+    <span class="shrink-0 text-muted">{{ aria }}</span><span class="truncate">{% if not picked %}{{ all_label }}{% elif picked|length == 1 %}{% for v in values %}{% if v == picked[0] %}{{ labels[loop.index0] }}{% endif %}{% endfor %}{% else %}{{ n_label.replace('{n}', picked|length|string) }}{% endif %}</span>
+    {%- if counts is not none and picked|length == 1 %}<span class="badge badge-sm ml-auto shrink-0 border-0 bg-hover tabular-nums" data-count="{{ picked[0] }}"{% if not counts.get(picked[0]) %} hidden{% endif %}>{{ counts.get(picked[0], 0) }}</span>{% endif %}</summary>
   <div class="absolute top-full left-0 z-30 mt-1 flex max-h-80 w-72 max-w-[calc(100vw-2rem)] flex-col gap-0.5 overflow-auto rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
     <div class="mb-1 flex gap-1.5 border-b border-base-300 pb-1.5"><button type="button" class="btn btn-xs" data-multi-all>{{ _("All") }}</button><button type="button" class="btn btn-xs" data-multi-none>{{ _("None") }}</button></div>
-    {% for v in values %}<label class="flex cursor-pointer items-center gap-2 rounded-field px-1.5 py-1 text-[13px] hover:bg-hover"><input type="checkbox" name="{{ name }}" value="{{ v }}" {% if v in on %}checked{% endif %} class="checkbox checkbox-primary checkbox-xs"><span class="min-w-0 truncate">{{ labels[loop.index0] }}</span></label>{% endfor %}
+    {% for v in values %}<label class="flex cursor-pointer items-center gap-2 rounded-field px-1.5 py-1 text-[13px] hover:bg-hover"><input type="checkbox" name="{{ name }}" value="{{ v }}" {% if v in on %}checked{% endif %} class="checkbox checkbox-primary checkbox-xs"><span class="min-w-0 truncate">{{ labels[loop.index0] }}</span>{% if counts is not none %}<span class="badge badge-sm ml-auto shrink-0 border-0 bg-hover tabular-nums" data-count="{{ v }}"{% if not counts.get(v) %} hidden{% endif %}>{{ counts.get(v, 0) }}</span>{% endif %}</label>{% endfor %}
   </div>
 </details>
 {% endmacro %}
@@ -18,7 +19,7 @@
 {# everything below swaps as one piece (#hits-page): the tabs and filters (GET) and the forms (POST, redirect back)
    go through htmx with the page's URL kept in the address bar; without JavaScript they still reload the page #}
 {% set swap = 'hx-target="#hits-page" hx-select="#hits-page" hx-swap="outerHTML show:none" hx-push-url="true"' %}
-<div id="hits-page">
+<div id="hits-page" class="group/hits" x-data="{ selecting: false, filters: false }" :class="selecting && 'selecting'">
 <div class="mb-4 flex flex-wrap items-start gap-2 sm:mb-5 sm:flex-nowrap">
   <div class="min-w-0 max-sm:w-full sm:mr-auto sm:pr-4">
     <h1>{{ _("Hits") }}{% if agent_id and agents.get(agent_id) %} <span class="text-base font-normal text-muted">· {{ agents[agent_id].name }}</span>{% endif %}</h1>
@@ -26,10 +27,13 @@
     {% elif state == 'filtered' %}<p class="mt-1 max-w-[640px] text-muted">{{ _("Hits Claude's screening, the agent's Geizhals rule or its distance limit held back: no push, kept here in case you want a look.") }}</p>
     {% else %}<p class="mt-1 max-w-[640px] text-muted max-sm:hidden">{{ _("Clicking a hit opens the ad here; ← / → pages through, Ctrl-click opens the ad on its site.") }}</p>{% endif %}
   </div>
+  {% if hits %}<button type="button" class="btn btn-ghost max-sm:btn-sm shrink-0" @click="selecting = !selecting; if (!selecting) document.querySelectorAll('input[form=hits-bulk][name=ids]').forEach(c => c.checked = false)" :class="selecting && 'btn-active'" data-select-mode>{{ _("Select") }}</button>{% endif %}
   {% if state == 'filtered' and hits %}<form method="post" action="/hits/clear-filtered" class="m-0 shrink-0" hx-boost="true" {{ swap|safe }} hx-confirm="{{ (_('Clear these {n} filtered hits?', n=state_counts.get('filtered', 0)) if not agent_id else _('Clear the filtered hits of this agent?')) }}">{{ view_fields() }}<button class="btn max-sm:btn-sm" title="{{ _('Clear') }}" aria-label="{{ _('Clear') }}">{{ ui.icon('trash', 15, 2) }}<span>{{ _("Clear") }}</span></button></form>{% endif %}
   {% if hits %}<form method="post" action="/hits/check-status" class="m-0 shrink-0" hx-post="/hits/check-status" hx-swap="none" hx-disabled-elt="find button">{{ view_fields() }}<button class="btn max-sm:btn-sm" title="{{ _('Read every hit shown again from its site: still online, reserved, sold or gone (up to 100, in the background)') }}" aria-label="{{ _('Sync') }}" data-check-status><span class="busy:hidden">{{ ui.icon('refresh', 15, 2.5) }}</span><span class="loading loading-spinner loading-xs hidden busy:inline-block"></span><span>{{ _("Sync") }}</span></button></form>{% endif %}
-  {% if state_counts.get('new') %}<a class="btn max-sm:btn-sm shrink-0" href="/hits/swipe{{ '?agent_id=' ~ agent_id if agent_id else '' }}" title="{{ _('The new hits one at a time: right saves, left discards') }}" data-swipe-link>{{ ui.icon('heart', 15, 2.5) }}<span>{{ _("Swipe") }}</span></a>{% endif %}
-  {% if state == 'new' and hits %}<form method="post" action="/hits/mark-seen" class="m-0 shrink-0" hx-boost="true" {{ swap|safe }}>{{ view_fields() }}<button class="btn max-sm:btn-sm" title="{{ _('Mark all as seen') }}" aria-label="{{ _('Mark all as seen') }}">{{ ui.icon('check', 15, 2.5) }}<span>{{ _("Mark all as seen") }}</span></button></form>{% endif %}
+  <span class="basis-full sm:hidden"></span>
+  {% set nfilters = (1 if view.agent_ids else 0) + (1 if view.platforms else 0) + (1 if view.ship else 0) + (1 if view.level else 0) %}<button type="button" class="btn btn-sm flex-1 sm:hidden" @click="filters = !filters" :class="filters && 'btn-active'" data-filters-toggle>{{ ui.icon('filter', 14) }}{{ _("Filter") }}{% if nfilters %} ({{ nfilters }}){% endif %}</button>
+  {% if state == 'new' and hits %}<form method="post" action="/hits/mark-seen" class="m-0 shrink-0 max-sm:flex-1" hx-boost="true" {{ swap|safe }}>{{ view_fields() }}<button class="btn whitespace-nowrap max-sm:btn-sm max-sm:w-full max-sm:px-2" title="{{ _('Mark all as seen') }}" aria-label="{{ _('Mark all as seen') }}">{{ ui.icon('check', 15, 2.5) }}<span class="max-sm:hidden">{{ _("Mark all as seen") }}</span><span class="sm:hidden">{{ _("All seen") }}</span></button></form>{% endif %}
+  {% if state_counts.get('new') %}<a class="btn btn-primary max-sm:btn-sm shrink-0 max-sm:flex-1" href="/hits/swipe{{ '?agent_id=' ~ agent_id if agent_id else '' }}" title="{{ _('The new hits one at a time: right saves, left discards') }}" data-swipe-link>{{ ui.icon('heart', 15, 2.5) }}<span>{{ _("Swipe") }}</span></a>{% endif %}
 </div>
 <script>(() => {
   // multi-selects (macro multi): All / None, nothing sent while none is ticked, the open dropdown stays open when the
@@ -59,26 +63,26 @@
   document.addEventListener('htmx:afterSettle', () => { if (open) { const d = document.querySelector(`details[data-multi="${open}"]`); if (d) d.open = true; } });
 })();</script>
 {# phone: the filters two by two (six full-width rows filled the first screen, 10-28) #}
-<form method="get" action="/hits" class="mb-3.5 flex flex-wrap items-center gap-2.5 max-sm:grid max-sm:grid-cols-2 max-sm:gap-2" hx-get="/hits" hx-trigger="change" {{ swap|safe }}>
+<form method="get" action="/hits" class="mb-3.5 flex flex-wrap items-center gap-2.5 max-sm:grid max-sm:grid-cols-1 max-sm:gap-2" :class="filters ? '' : 'max-sm:hidden'" hx-get="/hits" hx-trigger="change" {{ swap|safe }}>
   {# the states (New, Saved …): several at once; the counts next to them; "Being checked" only while there are such hits #}
   {% set tabs = [('new', _('New'))] + ([('pending', _('Being checked'))] if 'pending' in view.states or state_counts.get('pending') else []) + [('saved', _('Saved')), ('seen', _('Seen')), ('ignored', _('Ignored')), ('filtered', _('Filtered out'))] %}
-  {% set slabels = [] %}{% for s, label in tabs %}{% set _x = slabels.append(label ~ (' · ' ~ state_counts.get(s) if state_counts.get(s) else '')) %}{% endfor %}
-  {{ multi('state', tabs|map(attribute=0)|list, slabels, [] if view.state == 'all' else view.states,
-           _("All") ~ ' · ' ~ state_counts.get('all', 0), _("{n} states"), _("State")) }}
+  {# labelled (design rule 5, 12-06): "Show  New  5" – the count is a badge, not part of the filter's words #}
+  {{ multi('state', tabs|map(attribute=0)|list, tabs|map(attribute=1)|list, [] if view.state == 'all' else view.states,
+           _("all"), _("{n} states"), _("Showing"), state_counts) }}
   {{ view_fields(('state', 'agent_id', 'platform', 'sort', 'ship', 'level')) }}
   {{ multi('agent_id', agents.values()|map(attribute='id')|list, agents.values()|map(attribute='name')|list, view.agent_ids,
-           _("All search agents"), _("{n} search agents"), _("Search agents")) }}
+           _("all"), _("{n} search agents"), _("Search agent")) }}
   {% if filter_platform_ids %}{% set plabels = [] %}{% for pid in filter_platform_ids %}{% set _x = plabels.append(platform_name(pid)) %}{% endfor %}
-  {{ multi('platform', filter_platform_ids, plabels, view.platforms, _("All platforms"), _("{n} platforms"), _("Platform")) }}{% endif %}
-  <select name="sort" class="select select-sm w-auto bg-base-100 max-sm:w-full" aria-label="{{ _('Sort') }}">
+  {{ multi('platform', filter_platform_ids, plabels, view.platforms, _("all"), _("{n} platforms"), _("Platform")) }}{% endif %}
+  <label class="select select-sm w-auto bg-base-100 max-sm:w-full"><span class="label">{{ _("Sort") }}</span><select name="sort" aria-label="{{ _('Sort') }}">
     {% for v, label in [('newest', _('Newest hits first')), ('oldest', _('Oldest hits first')), ('published', _('Recently published first')), ('price', _('Price ascending')), ('price_desc', _('Price descending')), ('total', _('Price incl. shipping ascending'))] + ([('distance', _('Nearest first'))] if home_point() else []) %}<option value="{{ v }}" {% if v == view.sort %}selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select>
-  <select name="ship" class="select select-sm w-auto bg-base-100 max-sm:w-full" aria-label="{{ _('Shipping') }}">
+  </select></label>
+  <label class="select select-sm w-auto bg-base-100 max-sm:w-full"><span class="label">{{ _("Handover") }}</span><select name="ship" aria-label="{{ _('Handover') }}">
     {% for v, label in [('', _('Shipping or pickup')), ('ship', _('Shipping possible')), ('protected', _('Shipping with buyer protection')), ('pickup', _('Pickup only'))] %}<option value="{{ v }}" {% if v == view.ship %}selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select>
-  <select name="level" class="select select-sm w-auto bg-base-100 max-sm:w-full" aria-label="{{ _('Price label') }}">
+  </select></label>
+  <label class="select select-sm w-auto bg-base-100 max-sm:w-full"><span class="label">{{ _("Rating") }}</span><select name="level" aria-label="{{ _('Rating') }}">
     {% for v, label in [('', _('Any price')), ('bargain', _('Bargains only')), ('cheap', _('Cheap or better')), ('fair', _('Fair or better'))] %}<option value="{{ v }}" {% if v == view.level %}selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select>
+  </select></label>
   <noscript><button class="btn btn-sm">{{ _("Show") }}</button></noscript>
 </form>
 {% if state == 'saved' %}
@@ -89,9 +93,9 @@
 </form>
 {% endif %}
 {# the retention: cleared hits are shown nowhere, their ads never come back as new; saved ones are kept #}
-<form method="post" action="/hits/keep-days" class="-mt-1.5 mb-3.5 flex flex-wrap items-center gap-2 text-[13px] text-muted" hx-boost="true" {{ swap|safe }}>
+<form method="post" action="/hits/keep-days" class="-mt-1.5 mb-3.5 text-[13px] leading-8 text-muted" hx-boost="true" {{ swap|safe }}>
   {{ view_fields() }}
-  <label class="flex items-center gap-2">{{ _("Clear hits automatically") }}
+  <label>{{ _("Clear hits automatically") }}
     <select name="days" data-autosubmit class="select select-xs w-auto bg-base-100">
       {% for d in ([7, 14, 30, 90] + ([keep_days] if keep_days not in (0, 7, 14, 30, 90) else []))|sort %}<option value="{{ d }}" {% if d == keep_days %}selected{% endif %}>{{ _("after {n} days", n=d) }}</option>{% endfor %}
       <option value="0" {% if keep_days == 0 %}selected{% endif %}>{{ _("never") }}</option>
@@ -103,15 +107,15 @@
 {% if hits %}
 {# bulk actions: the cards' checkboxes belong to this form (form="hits-bulk"), the bar appears once one is ticked #}
 <div class="group" x-data="{ n: 0, count() { this.n = document.querySelectorAll('input[form=hits-bulk][name=ids]:checked').length }, all(on) { document.querySelectorAll('input[form=hits-bulk][name=ids]').forEach(c => c.checked = on); this.count() } }" @change="count()">
-<form id="hits-bulk" method="post" action="/hits/bulk" class="sticky top-2 z-20 mb-3 hidden flex-wrap items-center gap-2 rounded-box border border-primary bg-base-100 px-3 py-2 shadow-lg group-has-[input[name=ids]:checked]:flex" data-bulk-bar hx-boost="true" {{ swap|safe }}>
+<form id="hits-bulk" method="post" action="/hits/bulk" class="sticky top-2 z-20 mb-3 hidden flex-wrap items-center gap-2 rounded-box border border-primary bg-base-100 px-3 py-2 shadow-lg group-[.selecting]/hits:flex group-has-[input[name=ids]:checked]:flex" data-bulk-bar hx-boost="true" {{ swap|safe }}>
   {{ view_fields() }}
   <span class="mr-1 text-[13px] font-semibold" x-text="{{ _('{n} selected')|tojson|forceescape }}.replace('{n}', n)"></span>
   {% for v, label in [('saved', _('Save for later')), ('seen', _('Seen')), ('ignored', _('Ignore'))] %}<button name="action" value="{{ v }}" class="btn btn-sm">{{ label }}</button>{% endfor %}
   {# onclick, not hx-confirm: the form is boosted, htmx reads hx-confirm from the form, not from the clicked button #}
   <button name="action" value="clear" class="btn btn-sm btn-ghost text-error" onclick="return confirm({{ _('Clear the selected hits? Saved ones are kept.')|tojson|forceescape }})">{{ _("Clear") }}</button>
-  <span class="ml-auto flex gap-1.5"><button type="button" class="btn btn-sm btn-ghost" @click="all(true)">{{ _("Select all") }}</button><button type="button" class="btn btn-sm btn-ghost" @click="all(false)">{{ _("Cancel") }}</button></span>
+  <span class="ml-auto flex gap-1.5"><button type="button" class="btn btn-sm btn-ghost" @click="all(true)">{{ _("Select all") }}</button><button type="button" class="btn btn-sm btn-ghost" @click="all(false); selecting = false">{{ _("Cancel") }}</button></span>
 </form>
-<div id="hits-grid" data-refresh-on-lane="agents" class="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3.5">
+<div id="hits-grid" data-refresh-on-lane="agents" class="grid grid-cols-[repeat(auto-fill,minmax(340px,1fr))] gap-4">
 {% set home = home_point() %}{# distance from home on each card (geo.hit_km: no request) #}
 {% set pz = price_zone_config() %}{# the zone label of a hit with a Geizhals new price (deals.hit_level), read once #}
 {% set screen_levels = {'great': 'bargain', 'good': 'cheap', 'fair': 'fair', 'overpriced': 'expensive'} %}{# Claude's verdict in the zones' colours #}
@@ -122,7 +126,7 @@
   {% set gone = h.site_status in ('sold', 'reserved', 'gone', 'expired') %}
   {# phone: a horizontal card (small picture left, text right, actions below); wider: a tile #}
   <article class="relative flex min-w-0 flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 max-sm:grid max-sm:grid-cols-[96px_minmax(0,1fr)] max-sm:content-start max-sm:gap-x-3 max-sm:p-2.5 {{ 'opacity-60' if gone else '' }}" id="hit-{{ h.id }}"{% if gone %} data-unavailable{% endif %}>
-    <label class="absolute top-1.5 left-1.5 z-10 flex cursor-pointer rounded-md bg-black/55 p-1.5" title="{{ _('Select') }}"><input type="checkbox" form="hits-bulk" name="ids" value="{{ h.id }}" class="checkbox checkbox-xs border-white/80" aria-label="{{ _('Select') }}"></label>
+    <label class="absolute top-1.5 left-1.5 z-10 hidden cursor-pointer rounded-md bg-black/55 p-1.5 group-[.selecting]/hits:flex" title="{{ _('Select') }}"><input type="checkbox" form="hits-bulk" name="ids" value="{{ h.id }}" class="checkbox checkbox-xs border-white/80" aria-label="{{ _('Select') }}"></label>
     <a href="{{ h.url }}" target="_blank" data-ad="{{ ad_ref(h.platform, h.ad_id) }}" data-hit="{{ h.id }}" class="relative block max-sm:self-start{{ ' grayscale' if gone else '' }}">
       {{ ui.thumb('/hits/' ~ h.id ~ '/image' if h.image_path else h.image_url, 'h-[72px] w-full sm:h-[150px]', 'rounded-md sm:rounded-none') }}{{ ui.site_badge(h.platform, 15) }}
       {# agent and site in one row right of the checkbox: the agent's name gives way (truncated), the site keeps its width #}
@@ -156,12 +160,12 @@
           {%- else %}{{ (_("new from {price}", price=h.geizhals.price_from|eur) ~ ' · ' ~ (_("{pct} % less", pct=gh_pct) if gh_pct >= 0 else _("{pct} % more", pct=-gh_pct)))|nb }}{% endif %}
           {%- if h.geizhals.checked %}<span class="text-success" title="{{ _('checked by Claude') }}" aria-label="{{ _('checked by Claude') }}">{{ ui.icon('check', 11, 2.5, 'ml-0.5 inline-block align-[-1px]') }}</span>{% endif %}</a>
         {% endif %}
-        {% if labels %}{% set level = screen_levels[h.screen_deal] if h.screen_relevant and h.screen_deal in screen_levels else ('bad' if not h.screen_relevant else none) %}
-        {{ ui.rating(level, labels|first, 'sparkle', _("Claude's assessment"), 'claude') }}
+        {# one price pill per card (design 12-06): with a Geizhals zone, Claude's verdict moves into its line below #}
+        {% if labels and gh_pct is none %}{% set level = screen_levels[h.screen_deal] if h.screen_relevant and h.screen_deal in screen_levels else ('bad' if not h.screen_relevant else none) %}
+        {{ ui.rating(level, labels|first, 'sparkle', _("Claude's assessment"), 'claude') }}{% endif %}
         {%- for extra in labels[1:] %}{{ ui.pill(extra, '', false) }}{% endfor %}
-        {% endif %}
       </div>
-      {% if h.screen_reason %}<p class="m-0 line-clamp-2 text-[12.5px] leading-snug text-muted" title="{{ h.screen_reason }}">{{ h.screen_reason }}</p>{% endif %}
+      {% if h.screen_reason or (labels and gh_pct is not none) %}<p class="m-0 line-clamp-2 text-[12.5px] leading-snug text-muted" title="{{ h.screen_reason }}" data-claude-line>{{ ui.icon('sparkle', 11, 2.5, 'inline-block align-[-1px] text-primary') }} {% if labels and gh_pct is not none %}<span class="font-medium text-base-content">{{ labels|first }}</span>{% if h.screen_reason %} – {% endif %}{% endif %}{{ h.screen_reason or '' }}</p>{% endif %}
       {% endif %}
       {% if h.state == 'filtered' %}{% set why = held_back_reasons(agents.get(h.agent_id), h) %}{% if why %}<p class="m-0 text-[12.5px] leading-snug text-warning" data-held-back>{{ _("Held back: {why}", why=why|join(' · ')) }}</p>{% endif %}{% endif %}
       {% set scam_w = scam_warnings(h.scam_flags) %}{% if scam_w %}
@@ -180,12 +184,15 @@
         {#- the agent last: on wide screens the card's corner names it, and a hidden first part left a lone "·" #}
         {%- if not agent_id and agents.get(h.agent_id) %}<span class="sm:hidden" data-hit-origin> · {{ agents[h.agent_id].name }}</span>{% endif %}
       </div>
-      {% with sync_error=none, can_sync=hit_can_sync(h) %}{% include "_hit_status.html" %}{% endwith %}
+      {% with sync_error=none, can_sync=hit_can_sync(h), card=true %}{% include "_hit_status.html" %}{% endwith %}
     </div>
     {# three equal columns, one line each (icon and label): a card is one row shorter than with stacked buttons #}
-    <div class="grid grid-cols-3 gap-1.5 border-t border-base-300 p-2 max-sm:col-span-2 max-sm:mt-2.5 max-sm:border-t-0 max-sm:p-0">
+    {# phone: three equal columns; wider (design 12-06): one row at the card's foot, as wide as their words – Save for
+       later, Seen, Sync (the card's status at once; the head's Sync reads up to 100 in the background), Ignore right #}
+    <div class="grid grid-cols-3 gap-1.5 border-t border-base-300 p-2 max-sm:col-span-2 max-sm:mt-2.5 max-sm:border-t-0 max-sm:p-0 sm:flex sm:items-center sm:gap-1">
       {% for s, label in [('saved', _('Save for later')), ('seen', _('Seen')), ('ignored', _('Ignore'))] %}
-        <button type="button" class="btn btn-sm h-auto min-h-9 gap-1.5 px-1 py-1 text-[12px] leading-tight font-medium busy:opacity-60 {{ 'border-primary bg-brand-soft text-primary' if s == h.state else '' }}" hx-post="/hits/{{ h.id }}/state" hx-vals='{"state":"{{ 'new' if s == h.state else s }}"}' hx-target="#hit-{{ h.id }}" hx-swap="outerHTML" data-hit-state="{{ 'new' if s == h.state else s }}" data-from="{{ h.state }}">{{ ui.icon(tone[s], 15, 2, 'text-current') }}<span class="whitespace-nowrap">{{ label }}</span></button>
+        {% if s == 'ignored' %}{% if hit_can_sync(h) %}<button type="button" class="btn btn-ghost btn-sm hidden gap-1.5 px-2 text-[12px] font-medium busy:opacity-60 sm:inline-flex" hx-post="/hits/{{ h.id }}/sync?card=1" hx-target="#hit-{{ h.id }} [data-hit-status]" hx-swap="outerHTML" hx-disabled-elt="this" title="{{ _('Load the ad from its site now: still online, reserved or sold?') }}" data-card-sync>{{ ui.icon('refresh', 14, 2, 'busy:animate-spin') }}{{ _("Sync") }}</button>{% endif %}<span class="hidden sm:block sm:flex-1"></span>{% endif %}
+        <button type="button" class="btn btn-sm h-auto min-h-9 gap-1.5 px-1 py-1 text-[12px] leading-tight font-medium busy:opacity-60 sm:px-2.5 {{ 'sm:border-transparent sm:bg-transparent sm:text-muted sm:hover:bg-hover' if s == 'ignored' and s != h.state else '' }} {{ 'border-primary bg-brand-soft text-primary' if s == h.state else '' }}" hx-post="/hits/{{ h.id }}/state" hx-vals='{"state":"{{ 'new' if s == h.state else s }}"}' hx-target="#hit-{{ h.id }}" hx-swap="outerHTML" data-hit-state="{{ 'new' if s == h.state else s }}" data-from="{{ h.state }}">{{ ui.icon(tone[s], 15, 2, 'text-current') }}<span class="whitespace-nowrap">{{ label }}</span></button>
       {% endfor %}
     </div>
   </article>
@@ -194,7 +201,7 @@
 {% if more %}<div id="hits-more" class="col-span-full"
      hx-get="{{ view.url(offset=offset + page) }}" hx-trigger="revealed" hx-select="#hits-grid > article, #hits-more"
      hx-swap="outerHTML" hx-push-url="false" role="status" aria-label="{{ _('Loading more hits …') }}">
-  <div class="grid w-full grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3.5">{% for _i in range(3) %}{{ ui.skel_hit() }}{% endfor %}</div></div>{% endif %}
+  <div class="grid w-full grid-cols-[repeat(auto-fill,minmax(340px,1fr))] gap-4">{% for _i in range(3) %}{{ ui.skel_hit() }}{% endfor %}</div></div>{% endif %}
 </div>
 </div>
 {% else %}
@@ -207,18 +214,13 @@
 // A hit that changes state (card buttons, the viewer's Save / Ignore, opened = seen) leaves this tab's count and
 // joins the other one's – without fetching the page again.
 (() => {
-  // the state choice's labels carry the counts ("New · 5"): the option's label and, showing it, the summary
+  // the state choice's counts are badges (data-count="new" …): in its options and, showing one state, the summary
   const count = (state, by) => {
-    const box = document.querySelector('#hits-page [data-multi="state"]');
-    const input = box && box.querySelector('input[value="' + state + '"]');
-    const label = input && input.nextElementSibling;
-    if (!label) return;
-    const [, base, num] = label.textContent.trim().match(/^(.*?)(?: · (\d+))?$/);
-    const n = Math.max(0, (parseInt(num) || 0) + by);
-    const text = n ? base + ' · ' + n : base;
-    const summary = box.querySelector('summary span');
-    if (summary && summary.textContent.trim() === label.textContent.trim()) summary.textContent = text;
-    label.textContent = text;
+    document.querySelectorAll('#hits-page [data-multi="state"] [data-count="' + state + '"]').forEach(b => {
+      const n = Math.max(0, (parseInt(b.textContent) || 0) + by);
+      b.textContent = n;
+      b.hidden = !n;
+    });
   };
   const moved = (from, to) => { if (from && from !== to) { count(from, -1); count(to, 1); } };
   document.addEventListener('htmx:afterRequest', e => {

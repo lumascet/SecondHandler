@@ -274,5 +274,6 @@
  "Log in in the browser": "Im Browser anmelden",
  "Publish new ads on willhaben as soon as Claude is done": "Neue Anzeigen auf willhaben veröffentlichen, sobald Claude fertig ist",
  "Without the publish card: the draft goes online by itself once Claude and willhaben are done, unless something needs you (no category, missing photos). Other sites follow your Kleinanzeigen default.": "Ohne Veröffentlichungs-Karte: der Entwurf geht von selbst online, sobald Claude und willhaben fertig sind – außer es braucht dich (keine Kategorie, fehlende Fotos). Andere Seiten folgen deiner Kleinanzeigen-Voreinstellung.",
- "automatic, publish, new ad": "automatisch, veröffentlichen, neue Anzeige"
+ "automatic, publish, new ad": "automatisch, veröffentlichen, neue Anzeige",
+ "Open the simulator": "Simulator öffnen"
 }

@@ -26,19 +26,20 @@
       <div class="flex min-w-0 items-center gap-1.5 text-[13px] text-muted">{% if multi_site or conv.platform in ('vinted', 'kleinanzeigen') %}{{ ui.site_mark(conv.platform or 'willhaben', 16) }}{% endif %}{% if conv.role %}{{ ui.tag(_("Selling") if selling else _("Buying"), not selling) }}{% endif %}{% if conv.ad_id %}<a href="#" data-ad="{{ ad_ref(conv.platform or 'willhaben', conv.ad_id) }}" class="truncate text-muted no-underline hover:text-base-content hover:underline" title="{{ _('Open the ad details') }}">{{ conv.ad_title or conv.ad_id }}</a>{% else %}<span class="truncate">{{ conv.ad_title or '' }}</span>{% endif %}</div>
     </div>
     <div class="flex flex-wrap items-center gap-1.5">
-      {% if conv.ad_id %}<a href="#" data-ad="{{ ad_ref(conv.platform or 'willhaben', conv.ad_id) }}" class="btn btn-sm btn-primary max-sm:px-2" title="{{ _('Open the ad details') }}">{{ ui.icon('info', 14) }}<span class="max-sm:sr-only">{{ _("Details") }}</span></a>{% endif %}
-      <form method="post" action="/chats/{{ conv.id }}/refresh" hx-post="/chats/{{ conv.id }}/refresh" hx-swap="none"
+      {# the ad, the appointment and shipping are in the column beside the chat; narrower, it sits below: "Info" goes there #}
+      <a href="#chat-context" class="btn btn-sm max-sm:flex-1 xl:hidden" data-chat-info>{{ ui.icon('info', 14) }}{{ _("Info") }}</a>
+      <form method="post" action="/chats/{{ conv.id }}/refresh" hx-post="/chats/{{ conv.id }}/refresh" hx-swap="none" class="max-sm:flex-1"
             x-data="reloadBtn({{ ('chatreload:' ~ conv.id)|tojson|forceescape }})" @htmx:after-request="start()">
-        <button class="btn btn-sm max-sm:px-2" :disabled="busy" :title="busy ? {{ _('Reloading…')|tojson|forceescape }} : {{ _('Sync')|tojson|forceescape }}">
+        <button class="btn btn-sm max-sm:w-full max-sm:px-2" :disabled="busy" :title="busy ? {{ _('Reloading…')|tojson|forceescape }} : {{ _('Sync')|tojson|forceescape }}">
           <span x-show="busy" x-cloak class="loading loading-spinner loading-xs"></span><span x-show="!busy">{{ ui.icon('refresh', 14) }}</span>
           <span>{{ _("Sync") }}</span></button></form>
-      {% if conv.platform == 'vinted' %}<a href="https://www.vinted.at/inbox/{{ conv.id }}" target="_blank" rel="noopener" class="btn btn-sm">Vinted{{ ui.icon('external', 14) }}</a>
-      {% elif conv.platform == 'kleinanzeigen' %}<a href="https://www.kleinanzeigen.de/m-nachrichten.html" target="_blank" rel="noopener" class="btn btn-sm">Kleinanzeigen{{ ui.icon('external', 14) }}</a>
-      {% else %}<a href="https://www.willhaben.at/iad/myprofile/chat" target="_blank" rel="noopener" class="btn btn-sm">willhaben{{ ui.icon('external', 14) }}</a>{% endif %}
+      {% set site_name = {'vinted': 'Vinted', 'kleinanzeigen': 'Kleinanzeigen'}.get(conv.platform, 'willhaben') %}
+      {% set site_url = {'vinted': 'https://www.vinted.at/inbox/' ~ conv.id, 'kleinanzeigen': 'https://www.kleinanzeigen.de/m-nachrichten.html'}.get(conv.platform, 'https://www.willhaben.at/iad/myprofile/chat') %}
+      <a href="{{ site_url }}" target="_blank" rel="noopener" class="link link-primary order-first inline-flex items-center gap-1 px-1 text-[13px] no-underline max-sm:basis-full" data-site-chat>{{ _("open on {site}", site=site_name) }}{{ ui.icon('external', 13) }}</a>
       {# finished: no answer due (the yellow dot goes); a new message from them opens it again #}
       {% set done = conv.id in finished %}
-      <form method="post" action="/chats/{{ conv.id }}/finished"><input type="hidden" name="finished" value="{{ '0' if done else '1' }}">
-        <button class="btn btn-sm max-sm:px-2 {{ 'border-success text-success' if done else '' }}" data-finished="{{ 1 if done else 0 }}" title="{{ _('Open again') if done else _('Nothing more to answer: no yellow dot, not counted as action needed') }}">{{ ui.icon('check', 14) }}<span class="max-sm:sr-only">{{ _("Marked finished") if done else _("Mark as finished") }}</span></button></form>
+      <form method="post" action="/chats/{{ conv.id }}/finished" class="max-sm:flex-1"><input type="hidden" name="finished" value="{{ '0' if done else '1' }}">
+        <button class="btn btn-sm max-sm:w-full max-sm:px-2 {{ 'border-success text-success' if done else '' }}" data-finished="{{ 1 if done else 0 }}" title="{{ _('Open again') if done else _('Nothing more to answer: no yellow dot, not counted as action needed') }}">{{ ui.icon('check', 14) }}<span class="sm:hidden">{{ _("Marked finished") if done else _("Done") }}</span><span class="max-sm:hidden">{{ _("Marked finished") if done else _("Mark as finished") }}</span></button></form>
       {% with c = conv %}{% include "_chat_actions.html" %}{% endwith %}
     </div>
   </div>
@@ -145,8 +146,8 @@
       </div>
       {% endif %}
       <div class="flex flex-wrap items-center gap-1" data-draft-actions>
-        <button type="button" class="btn btn-ghost btn-sm max-sm:px-2" title="{{ _('Copy') }}" onclick="navigator.clipboard.writeText(document.getElementById('t{{ d.id }}').value)">{{ ui.icon('copy', 15) }}<span class="max-sm:sr-only">{{ _("Copy") }}</span></button>
-        <button class="btn btn-ghost btn-sm hover:bg-bad-soft hover:text-error max-sm:px-2" title="{{ _('Discard draft') }}" formaction="/drafts/{{ d.id }}/discard" hx-post="/drafts/{{ d.id }}/discard">{{ ui.icon('trash', 15) }}<span class="max-sm:sr-only">{{ _("Discard") }}</span></button>
+        <button class="btn btn-ghost btn-sm hover:bg-bad-soft hover:text-error max-sm:px-2" title="{{ _('Discard draft') }}" formaction="/drafts/{{ d.id }}/discard" hx-post="/drafts/{{ d.id }}/discard">{{ ui.icon('trash', 15) }}<span>{{ _("Discard draft") }}</span></button>
+        <button type="button" class="btn btn-ghost btn-sm max-sm:px-2" title="{{ _('Copy') }}" onclick="navigator.clipboard.writeText(document.getElementById('t{{ d.id }}').value)">{{ ui.icon('copy', 15) }}<span>{{ _("Copy") }}</span></button>
         <span class="flex-1"></span>
         {% if step %}<button class="btn" formaction="/chats/{{ conv.id }}/paylivery/{{ step.action }}" formnovalidate hx-post="/chats/{{ conv.id }}/paylivery/{{ step.action }}" hx-confirm="{{ _('Run only the PayLivery step on willhaben now, without sending the answer?') }}" data-paylivery-only>{{ _("Only PayLivery: {step}", step=step.label) }}</button>{% endif %}
         <button class="btn btn-primary px-5" hx-post="/drafts/{{ d.id }}/send" title="{{ _('Goes out right away together with the PayLivery step – neither can be taken back.') if step else _('Goes out in a few seconds – until then you can take it back here.') }}">{{ ui.icon('send', 16) }}{{ _("Send + PayLivery") if step else _("Send") }}</button>
@@ -165,7 +166,7 @@
       <form method="post" action="/chats/{{ conv.id }}/draft" class="flex min-w-0 items-center gap-1.5" hx-disabled-elt="find button"
             hx-post="/chats/{{ conv.id }}/draft" hx-target="#chat-composer" hx-select="#chat-composer" hx-swap="outerHTML">
         <input name="hint" placeholder="{{ _('Guidance, e.g. counter-offer €180, pickup Saturday') }}" aria-label="{{ _('Revise with Claude') }}" class="input input-sm min-w-0 flex-1 bg-base-200">
-        <button class="btn btn-sm shrink-0">{{ _("Redraft") }}</button>
+        <button class="btn btn-sm shrink-0">{{ _("Revise") }}</button>
       </form>
     </div>
     {% else %}

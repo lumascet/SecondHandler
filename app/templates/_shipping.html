@@ -19,7 +19,7 @@
     {# Claude reads the chat in the background (lane claude): the card swaps itself in when the parcel is prepared #}
     <div>{{ ui.pending('shipping:' ~ conv.id, _("Claude is preparing the parcel from the chat…"), _("Queued: prepare the parcel")) }}</div>
   {% elif not shipment %}
-    <form method="post" action="/chats/{{ conv.id }}/shipping/detect" hx-post="/chats/{{ conv.id }}/shipping/detect" {{ swap|safe }} hx-disabled-elt="find button" class="flex flex-col gap-1.5"><button class="btn btn-sm w-full justify-start">{{ _("Prepare parcel from this chat") }}</button><small class="text-xs text-muted">{{ _("Claude takes the buyer's address from the chat and estimates size and weight. When a buyer sends an address, this happens by itself.") }}</small></form>
+    <form method="post" action="/chats/{{ conv.id }}/shipping/detect" hx-post="/chats/{{ conv.id }}/shipping/detect" {{ swap|safe }} hx-disabled-elt="find button" class="flex flex-col items-start gap-1.5"><button class="btn btn-sm">{{ _("Prepare parcel from this chat") }}</button><small class="text-xs text-muted">{{ _("Claude takes the buyer's address from the chat and estimates size and weight. When a buyer sends an address, this happens by itself.") }}</small></form>
   {% else %}
     {% set r = shipment.recipient or {} %}{% set p = shipment.parcel or {} %}
     {% if shipment.note %}<p class="text-[12.5px] text-muted">{{ shipment.note }}</p>{% endif %}

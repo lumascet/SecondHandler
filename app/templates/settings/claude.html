@@ -56,4 +56,9 @@
     <small class="text-[12.5px] text-muted">{{ _("“API price” is what this usage would cost at pay-as-you-go rates — it's covered by your subscription, so nothing is charged.") }}</small>
   </div>
   {% endif %}
+  {# the simulator lives here (12-06 design): it tests what Claude answers; it was a button in the chat list #}
+  <div id="s-claude-sim" class="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-base-300 pt-3.5">
+    <span class="flex-1"><span class="font-medium">{{ _("Simulator") }}</span><br><small class="text-[12.5px] text-muted">{{ _("Test the automatic answers") }}</small></span>
+    <a class="btn btn-sm" href="/simulator">{{ ui.icon('bot', 14) }}{{ _("Open the simulator") }}</a>
+  </div>
 </section>

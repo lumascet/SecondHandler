@@ -157,7 +157,7 @@ def test_several_agents_and_sites_at_once():
         assert "2 search agents" in two and f'name="agent_id" value="{a},{b}"' in two     # the bulk forms keep both
         assert set(_order(cl.get(f"/hits?state=filtered&agent_id={a},{b}&platform=vinted").text)) == {"4"}
         every = cl.get(f"/hits?state=filtered&agent_id={a}&agent_id={b}&agent_id={c}").text
-        assert set(_order(every)) == {"1", "2", "3", "4"} and "All search agents" in every
+        assert set(_order(every)) == {"1", "2", "3", "4"} and '>Search agent</span><span class="truncate">all<' in every
         assert "data-multi-all" in every and "data-multi-none" in every
         cl.post("/hits/clear-filtered", data={"agent_id": f"{a},{b}", "platform": "willhaben"})
     with session() as db:
@@ -262,7 +262,8 @@ def test_a_card_has_tidy_place_time_and_status_lines():
     assert "data-hit-place" not in card                                  # nothing to say: no line, no stray "·"
     assert "data-hit-when" in card and "published" not in card.split("data-hit-when")[1][:300]
     status = card[card.index("data-hit-status"):][:600]
-    assert "still online" in status and 'title="listed' in status and ">listed" not in status   # ages in the tooltip
+    # online goes unsaid on a card (design 12-06), the ages stay in the tooltip
+    assert ">still online<" not in status and 'title="listed' in status and ">listed" not in status
     other = page[page.index("With place"):]
     assert "Haag (3350)</span>\xa0· <span>dealer" in other[other.index("data-hit-place"):][:200]
 
