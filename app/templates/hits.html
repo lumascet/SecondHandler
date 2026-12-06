@@ -191,7 +191,7 @@
        later, Seen, Sync (the card's status at once; the head's Sync reads up to 100 in the background), Ignore right #}
     <div class="grid grid-cols-3 gap-1.5 border-t border-base-300 p-2 max-sm:col-span-2 max-sm:mt-2.5 max-sm:border-t-0 max-sm:p-0 sm:flex sm:items-center sm:gap-1">
       {% for s, label in [('saved', _('Save for later')), ('seen', _('Seen')), ('ignored', _('Ignore'))] %}
-        {% if s == 'ignored' %}{% if hit_can_sync(h) %}<button type="button" class="btn btn-ghost btn-sm hidden gap-1.5 px-2 text-[12px] font-medium busy:opacity-60 sm:inline-flex" hx-post="/hits/{{ h.id }}/sync?card=1" hx-target="#hit-{{ h.id }} [data-hit-status]" hx-swap="outerHTML" hx-disabled-elt="this" title="{{ _('Load the ad from its site now: still online, reserved or sold?') }}" data-card-sync>{{ ui.icon('refresh', 14, 2, 'busy:animate-spin') }}{{ _("Sync") }}</button>{% endif %}<span class="hidden sm:block sm:flex-1"></span>{% endif %}
+        {% if s == 'ignored' %}<span class="hidden sm:block sm:flex-1"></span>{% endif %}
         <button type="button" class="btn btn-sm h-auto min-h-9 gap-1.5 px-1 py-1 text-[12px] leading-tight font-medium busy:opacity-60 sm:px-2.5 {{ 'sm:border-transparent sm:bg-transparent sm:text-muted sm:hover:bg-hover' if s == 'ignored' and s != h.state else '' }} {{ 'border-primary bg-brand-soft text-primary' if s == h.state else '' }}" hx-post="/hits/{{ h.id }}/state" hx-vals='{"state":"{{ 'new' if s == h.state else s }}"}' hx-target="#hit-{{ h.id }}" hx-swap="outerHTML" data-hit-state="{{ 'new' if s == h.state else s }}" data-from="{{ h.state }}">{{ ui.icon(tone[s], 15, 2, 'text-current') }}<span class="whitespace-nowrap">{{ label }}</span></button>
       {% endfor %}
     </div>
