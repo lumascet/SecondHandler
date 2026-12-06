@@ -22,20 +22,22 @@
 {%- endmacro %}
 {% block content %}
 {{ ui.head(_("Settings"), _("Search a setting, or pick a section.") if overview else _("Changes are saved per section.")) }}
-<div x-data="settingsSearch" class="grid grid-cols-1 gap-6 md:grid-cols-[220px_minmax(0,1fr)] md:items-start">
-  <div class="flex flex-col gap-3 md:sticky md:top-6">
+{# the overview lists every section itself: no nav beside it, the search above it (design 12-06); a section's page
+   keeps the nav on the left #}
+<div x-data="settingsSearch" class="grid grid-cols-1 gap-6 {{ 'max-w-[900px]' if overview else 'md:grid-cols-[220px_minmax(0,1fr)] md:items-start' }}">
+  <div class="flex flex-col gap-3 {{ '' if overview else 'md:sticky md:top-6' }}">
     <label class="relative block">
-      <span class="pointer-events-none absolute top-1/2 left-2 -translate-y-1/2 text-muted">{{ ui.icon('search', 16) }}</span>
+      <span class="pointer-events-none absolute top-1/2 left-2.5 z-10 -translate-y-1/2 text-muted">{{ ui.icon('search', 16) }}</span>
       <input type="search" x-model="q" @focus="load()" @input="load(); pick()" @keydown.down.prevent="sel = Math.min(sel + 1, rows.length - 1)"
              @keydown.up.prevent="sel = Math.max(sel - 1, 0)" @keydown.enter.prevent="go()" @keydown.escape="q = ''"
-             placeholder="{{ _('Search settings…') }}" aria-label="{{ _('Search settings…') }}" autocomplete="off" class="input input-sm w-full bg-base-100 pl-7">
+             placeholder="{{ _('Search settings…') }}" aria-label="{{ _('Search settings…') }}" autocomplete="off" class="input {{ '' if overview else 'input-sm' }} w-full bg-base-100 pl-8">
     </label>
     {# phone: one select instead of the nav #}
-    <select aria-label="{{ _('Settings') }}" class="select w-full bg-base-100 md:hidden" onchange="location.href=this.value">
+    {% if not overview %}<select aria-label="{{ _('Settings') }}" class="select w-full bg-base-100 md:hidden" onchange="location.href=this.value">
       <option value="/settings" {% if overview %}selected{% endif %}>{{ _("Overview") }}</option>
       {% for g in nav_groups %}<optgroup label="{{ g.label }}">{% for s in g.sections %}<option value="/settings/{{ s.id }}" {% if s.id == section %}selected{% endif %}>{{ s.label }}</option>{% endfor %}</optgroup>{% endfor %}
     </select>
-    <nav aria-label="{{ _('Settings') }}" class="hidden max-h-[85dvh] overflow-y-auto md:flex md:flex-col md:gap-3.5">
+    <nav aria-label="{{ _('Settings') }}" class="hidden max-h-[calc(100dvh-9rem)] overflow-y-auto md:flex md:flex-col md:gap-3.5">
       {{ entry('/settings', _("Overview"), overview, '') }}
       {% for g in nav_groups %}
       <div class="flex flex-col gap-0.5">
@@ -43,7 +45,7 @@
         {% for s in g.sections %}{{ entry('/settings/' ~ s.id, s.label, s.id == section, nav_flags.get(s.id, '')) }}{% endfor %}
       </div>
       {% endfor %}
-    </nav>
+    </nav>{% endif %}
   </div>
 
   <div class="flex min-w-0 max-w-[720px] flex-col gap-4 xl:max-w-[880px]">
@@ -62,36 +64,35 @@
 
     <div x-show="!q.trim()" class="flex min-w-0 flex-col gap-4">
       {% if overview %}
-      {% if attention %}
-      <section class="flex flex-col gap-1 rounded-box border border-base-300 bg-base-100 px-3 py-3" data-attention>
-        {{ ui.eyebrow(_("Needs attention"), 'px-2.5 pt-1 pb-1.5') }}
+      {# the overview (design 12-06): "To do" like the start page – what needs you, with its section; then the groups
+         as short rows, each section's state on the right; switched-off platforms folded into one row #}
+      <section class="overflow-hidden rounded-box border {{ 'border-primary/40' if attention else 'border-base-300' }} bg-base-100" data-attention>
+        <header class="flex items-center justify-between gap-2.5 border-b border-base-300 px-4 py-3 font-semibold"><h3>{{ _("To do") }}</h3>
+          {% if not attention %}<small class="font-normal text-muted">{{ _("Nothing waits for you.") }}</small>{% endif %}</header>
         {% for s, flag in attention %}
-        <a href="/settings/{{ s.id }}" class="flex items-center gap-2.5 rounded-field px-2.5 py-2 text-base-content no-underline hover:bg-hover">
-          <span class="size-2 shrink-0 rounded-full {{ dot[flag] }}"></span><span class="min-w-0 flex-1">{{ s.attention }}</span><span class="shrink-0 text-[12.5px] text-muted">{{ s.label }} →</span>
-        </a>
+        <a href="/settings/{{ s.id }}" class="flex items-center gap-3 border-b border-base-300 px-4 py-2.5 text-base-content no-underline last:border-b-0 hover:bg-hover">
+          <span class="min-w-0 flex-1"><span class="font-medium">{{ s.label }}</span> <span class="text-[12.5px] {{ 'text-error' if flag == 'bad' else 'text-warning' }}">{{ s.attention }}</span></span>{{ ui.icon('chevron-right', 14) }}</a>
         {% endfor %}
       </section>
-      {% endif %}
-      {# one icon per section; a site's page: its own mark (site-<id>, _ui.icon) #}
-      {% set section_icons = {'platforms': 'settings', 'vpn': 'shield', 'quiet': 'moon', 'prices': 'percent', 'geizhals': 'search',
-                              'purchase': 'cart', 'paylivery': 'card', 'selling': 'tag', 'chats': 'chat', 'myads': 'box',
-                              'calendar': 'calendar', 'shipping': 'truck', 'printers': 'printer', 'claude': 'sparkle',
-                              'rules': 'edit', 'ha': 'home', 'telegram': 'send', 'agent': 'bot', 'browser': 'bell', 'backup': 'database',
-                              'timeline': 'clock', 'web': 'link', 'language': 'sun'} %}
-      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {% for g in nav_groups %}{% set wide = g.sections|length > 5 %}
-        <section class="flex flex-col gap-1 rounded-box border border-base-300 bg-base-100 px-3 py-3 {{ 'sm:col-span-2' if wide else '' }}">
-          {{ ui.eyebrow(g.label, 'px-2.5 pt-1 pb-1.5') }}
-          <div class="{{ 'grid grid-cols-1 gap-x-3 sm:grid-cols-2' if wide else 'flex flex-col' }}">
-          {% for s in g.sections %}{% set flag = nav_flags.get(s.id, '') %}
-          <a href="/settings/{{ s.id }}" class="flex items-start justify-between gap-3 rounded-field px-2.5 py-2 text-base-content no-underline hover:bg-hover">
-            <span class="grid size-8 shrink-0 place-items-center rounded-field bg-brand-soft text-primary" aria-hidden="true">{{ ui.icon(section_icons.get(s.id, 'site-' ~ s.id), 16) }}</span>
-            <span class="min-w-0 flex-1"><span class="block font-medium">{{ s.label }}</span><span class="block text-[12.5px] leading-snug text-muted">{{ s.description }}</span></span>
-            {% if flag == 'off' %}<small class="shrink-0 pt-0.5 text-[11.5px] text-muted">{{ _("off") }}</small>{% elif flag %}<span class="mt-1.5 size-2 shrink-0 rounded-full {{ dot[flag] }}"></span>{% endif %}
-          </a>
-          {% endfor %}
+      {% set state = {'off': (_("off"), ''), 'bad': (_("check"), 'bad'), 'warn': (_("check"), 'warn')} %}
+      {% macro row(s) %}{% set flag = nav_flags.get(s.id, '') %}<a href="/settings/{{ s.id }}" class="flex items-center justify-between gap-3 border-b border-base-300 px-4 py-2.5 text-base-content no-underline last:border-b-0 hover:bg-hover" title="{{ s.description }}" data-overview-row="{{ s.id }}">
+          <span class="min-w-0 truncate">{{ s.label }}</span>
+          <span class="flex shrink-0 items-center gap-2">{% if flag %}{{ ui.pill(state[flag][0], state[flag][1], flag != 'off') }}{% endif %}<span class="text-muted">{{ ui.icon('chevron-right', 14) }}</span></span></a>{% endmacro %}
+      <div class="grid grid-cols-1 items-start gap-x-6 gap-y-5 sm:grid-cols-2">
+        {% for g in nav_groups %}
+        {% set off_sections = [] %}{% set shown = [] %}
+        {% for s in g.sections %}{% if nav_flags.get(s.id) == 'off' %}{% set _x = off_sections.append(s) %}{% else %}{% set _x = shown.append(s) %}{% endif %}{% endfor %}
+        <div class="flex flex-col gap-2">
+          {{ ui.eyebrow(g.label) }}
+          <div class="overflow-hidden rounded-box border border-base-300 bg-base-100">
+            {% for s in shown %}{{ row(s) }}{% endfor %}
+            {% if off_sections %}<details class="group/off border-t border-base-300 first:border-t-0">
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-muted hover:bg-hover">
+                <span>{{ _("{n} more platforms (off)", n=off_sections|length) }}</span><span class="transition-transform group-open/off:rotate-180">{{ ui.icon('chevron-down', 14) }}</span></summary>
+              <div class="border-t border-base-300">{% for s in off_sections %}{{ row(s) }}{% endfor %}</div>
+            </details>{% endif %}
           </div>
-        </section>
+        </div>
         {% endfor %}
       </div>
       {% else %}

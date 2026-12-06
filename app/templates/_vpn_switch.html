@@ -1,13 +1,12 @@
-{# One site's VPN switch on its settings page (settings/willhaben.html, settings/platform.html). Needs `vpn`
-   (vpn.status()) and `vpn_site` (the platform id); posts to /settings/vpn/site/<id> and comes back here. #}
+{# One site's VPN state on its settings page (settings/willhaben.html, settings/platform.html). The switch itself has
+   one place, Settings → VPN (design 12-06: it was here and there); this line shows its state and leads there.
+   Needs `vpn` (vpn.status()) and `vpn_site` (the platform id). #}
 {% import "_ui.html" as ui %}
 {% set vs = vpn.sites|selectattr('id', 'equalto', vpn_site)|first %}
 {% if vs %}
 <section id="s-vpn-site" class="flex flex-col gap-1.5 rounded-box border border-base-300 bg-base-100 px-5 py-4">
-  <form method="post" action="/settings/vpn/site/{{ vs.id }}" class="m-0">
-    <input type="hidden" name="next" value="/settings/{{ vs.id }}">
-    {{ ui.switch_row(_("Anonymous requests through the VPN"), _("Search agents, screening, price checks and the ad viewer use the shared WireGuard connection. Your login never does."), vs.on, 'name="enabled" value="1" data-autosubmit') }}
-  </form>
+  <div class="flex flex-wrap items-center justify-between gap-2"><span class="font-medium">{{ _("Anonymous requests through the VPN") }}</span>
+    <span class="flex items-center gap-2">{{ ui.pill(_("on") if vs.on else _("off"), 'ok' if vs.on else '', vs.on) }}<a class="link link-primary text-[13px] no-underline" href="/settings/vpn#vpn-sites">{{ _("change") }} →</a></span></div>
   <span class="text-[12.5px] {{ 'text-error' if vs.on and (not vpn.mode or (vs.paused and vs.paused.kind == 'none') or (vpn.error and not vs.server)) else 'text-warning' if vs.on and vs.paused else 'text-muted' }}">
     {%- if vs.on and not vpn.mode %}{{ _("No WireGuard config uploaded yet, so these requests pause.") }}
     {%- elif vs.on and vs.paused %}{{ vs.paused.note }}
@@ -15,7 +14,6 @@
     {%- elif vs.on and vpn.error %}{{ vpn.error }}
     {%- elif vs.on %}{{ _("Starts with the next request") }}
     {%- else %}{{ _("Off: these requests use your own connection.") }}{% endif %}
-    · <a class="link link-primary" href="/settings/vpn">{{ _("VPN settings") }}</a>
   </span>
 </section>
 {% endif %}

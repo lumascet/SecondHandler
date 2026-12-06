@@ -41,9 +41,9 @@ class Group:
 
 
 # the sections with a page of their own, in nav order (main.SETTINGS_SECTIONS); the other sites are added at runtime
-SECTION_IDS = ("platforms", "willhaben", "quiet", "prices", "geizhals", "purchase", "paylivery", "selling", "chats", "myads",
-               "calendar", "shipping", "printers", "claude", "rules", "ha", "telegram", "agent", "browser", "vpn", "backup",
-               "timeline", "web", "language")
+SECTION_IDS = ("platforms", "quiet", "willhaben", "vpn", "purchase", "prices", "geizhals", "selling", "myads", "chats",
+               "calendar", "shipping", "printers", "claude", "rules", "telegram", "ha", "browser", "paylivery", "web",
+               "agent", "backup", "timeline", "language")
 OVERVIEW = "overview"    # /settings: the overview, not a section of SECTION_IDS
 
 
@@ -127,7 +127,7 @@ def build(sites: Iterable[Any], t: Callable[..., str] = _t) -> list[Group]:
                        Item("s-sell-payment", t("Payment"), t("bank transfer, cash on pickup, PayLivery")),
                        Item("s-sell-notes", t("More selling facts for Claude"), t("invoice, weekdays, free text")),
                        Item("s-sell-always", t("Always included"), t("contact rule, e-mail addresses, links, censored"))))
-    chats = Section("chats", t("Automatic answers"), t("Automatic answers and drafts, pushes for chats, how many conversations sync, human-like reply timing."),
+    chats = Section("chats", t("Answers & chat list"), t("Automatic answers and drafts, pushes for chats, how many conversations sync, human-like reply timing."),
                     (Item("s-chats-rules", t("General instruction for automatic answers"), t("auto-reply, instruction, prompt")),
                      Item("s-chats-draft", t("Draft replies automatically"), t("reply draft, new messages")),
                      Item("s-chats-notify", t("Notify me about new messages"), t("push, notification")),
@@ -154,8 +154,8 @@ def build(sites: Iterable[Any], t: Callable[..., str] = _t) -> list[Group]:
                         Item("s-cal-auto", t("Also in automatic answers")),
                         Item("s-cal-add", t("Add agreed appointments to the calendar by myself"), t("undo")),
                         Item("s-cal-disconnect", t("Disconnect"), t("Google, remove"))))
-    shipping = Section("shipping", t("Shipping address"), t("Sender address, pickup radius, carriers and their logins, automatic label purchase, payment card."),
-                       (Item("s-ship-name", t("Name"), t("sender address")),
+    shipping = Section("shipping", t("Shipping & labels"), t("Sender address, pickup radius, carriers and their logins, automatic label purchase, payment card."),
+                       (Item("s-ship-name", t("Name"), t("sender address, shipping address")),
                         Item("s-ship-street", t("Street"), t("sender address, house number, stair, door")),
                         Item("s-ship-zip", t("Postcode"), t("sender address, ZIP")),
                         Item("s-ship-city", t("City"), t("sender address")),
@@ -209,7 +209,7 @@ def build(sites: Iterable[Any], t: Callable[..., str] = _t) -> list[Group]:
                         Item("s-tg-enabled", t("Send notifications to Telegram"), t("push")),
                         Item("s-tg-kinds", t("Which notifications"), t("hits, price drops, messages, kinds")),
                         Item("s-tg-commands", t("Open answer drafts"), t("/drafts, /auto, /status, commands, reply by swipe"))))
-    agent = Section("agent", t("AI agent"), t("An API token and a webhook for AI agents (Claude Code, scripts, n8n): events, purchases and sales as data."),
+    agent = Section("agent", t("API & webhook"), t("An API token and a webhook for AI agents (Claude Code, scripts, n8n): events, purchases and sales as data."),
                     (Item("s-agent-token", t("API token"), t("API, bearer, Authorization, create, new token, remove, key, MCP, password, security, open, internet")),
                      Item("s-agent-usage", t("Use it"), t("curl, MCP, WH_AGENT_TOKEN, Claude Code, Claude Desktop, docs, agent-api")),
                      Item("s-agent-url", "URL", t("webhook, address, endpoint, callback, n8n, HTTP")),
@@ -245,14 +245,17 @@ def build(sites: Iterable[Any], t: Callable[..., str] = _t) -> list[Group]:
     allp = Section("platforms", t("All platforms"), t("The request budget and the gap between requests every platform uses unless it has its own."),
                    (Item("s-all-budget", t("Request budget per hour (0 = none)"), t("default, rate limit, requests, every site")),
                     Item("s-all-gap", t("Minimum gap between requests (s)"), t("default, pace, pacing, throttle, every site"))))
-    return [Group(t("Platforms"), (allp, willhaben, *others)),
-            Group(t("Search & prices"), (quiet, prices, geizhals)),
-            Group(t("Buying"), (purchase, paylivery)),
-            Group(t("Selling"), (selling, chats, myads, calendar)),
-            Group(t("Shipping & pickup"), (shipping, printers)),
-            Group(t("AI"), (claude, rules)),
-            Group(t("Notifications"), (ha, telegram, agent, browser)),
-            Group(t("System"), (vpn, backup, timeline, web, language))]
+    # by what you are doing (design 12-06): the platforms and how they are asked (VPN with them), buying, selling,
+    # the chats, shipping, Claude, the ways the app reaches you, the system. The old names stay findable: they are
+    # in the sections' descriptions or keywords (Automatic answers, AI agent, Shipping address).
+    return [Group(t("Platforms"), (allp, quiet, willhaben, *others, vpn)),
+            Group(t("Buy"), (purchase, prices, geizhals)),
+            Group(t("Selling"), (selling, myads)),
+            Group(t("Chats"), (chats, calendar)),
+            Group(t("Shipping"), (shipping, printers)),
+            Group("Claude", (claude, rules)),
+            Group(t("Notifications"), (telegram, ha, browser, paylivery)),
+            Group(t("System"), (web, agent, backup, timeline, language))]
 
 
 def sections(sites: Iterable[Any]) -> dict[str, tuple[Group, Section]]:

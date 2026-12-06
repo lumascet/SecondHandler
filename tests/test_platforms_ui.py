@@ -224,15 +224,17 @@ def test_settings_platforms_page_and_save(client, monkeypatch):
 
     page = client.get("/settings/willhaben").text
     nav = page[page.index('<nav aria-label="Settings"'):]                 # the settings menu, not the account menu
-    # the groups in order (settings_catalog): the sites first, then by what you do with the app, the VPN under System
-    order = ['href="/settings"', "Platforms", 'href="/settings/willhaben"', 'href="/settings/kleinanzeigen"',
-             "Search &amp; prices", 'href="/settings/quiet"', "Buying", 'href="/settings/purchase"', 'href="/settings/paylivery"',
-             "Selling", 'href="/settings/chats"', 'href="/settings/myads"', 'href="/settings/calendar"',
-             "Shipping &amp; pickup", 'href="/settings/shipping"', 'href="/settings/printers"', "AI", 'href="/settings/rules"',
-             "Notifications", 'href="/settings/telegram"', "System", 'href="/settings/vpn"', 'href="/settings/language"']
+    # the groups in order (settings_catalog, 12-06): by what you are doing – the platforms with their pace and the VPN,
+    # buying, selling, the chats, shipping, Claude, notifications, the system
+    order = ['href="/settings"', "Platforms", 'href="/settings/quiet"', 'href="/settings/willhaben"',
+             'href="/settings/kleinanzeigen"', 'href="/settings/vpn"', "Buy", 'href="/settings/purchase"',
+             'href="/settings/prices"', "Selling", 'href="/settings/myads"', "Chats", 'href="/settings/chats"',
+             'href="/settings/calendar"', "Shipping", 'href="/settings/shipping"', 'href="/settings/printers"', "Claude",
+             'href="/settings/rules"', "Notifications", 'href="/settings/telegram"', 'href="/settings/paylivery"', "System",
+             'href="/settings/agent"', 'href="/settings/language"']
     assert [nav.index(x) for x in order] == sorted(nav.index(x) for x in order)
     assert "Buying · willhaben" not in page and "Platforms · willhaben" not in client.get("/settings/paylivery").text
-    assert '<div class="text-xs font-semibold tracking-wide text-muted uppercase mb-0.5">Buying</div><h2>PayLivery</h2>' in client.get("/settings/paylivery").text
+    assert '<div class="text-xs font-semibold tracking-wide text-muted uppercase mb-0.5">Notifications</div><h2>PayLivery</h2>' in client.get("/settings/paylivery").text
     assert 'href="/settings/platforms"' in page and "<h2>willhaben</h2>" in page   # All platforms: the defaults
     allp = client.get("/settings/platforms").text
     assert 'action="/settings/platforms"' in allp and 'name="requests_per_hour"' in allp and "What each platform uses" in allp
