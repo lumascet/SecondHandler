@@ -9,7 +9,7 @@
 <div class="mb-5">
   <a href="/agents" class="text-[13px] text-muted no-underline hover:text-base-content">← {{ _("Search agents") }}</a>
   <h1 class="mt-1.5">{{ _("New search agent") }}</h1>
-  <p class="mt-1 max-w-[640px] text-muted">{{ _("Paste a search link from the site, or type what you are looking for — the agent then checks it at human-like intervals.") }}</p>
+  <p class="mt-1 max-w-[640px] text-muted">{{ _("A search term or a search link from a site – the agent then checks it at human-like intervals.") }}</p>
 </div>
 {# the sites: one agent can watch several. The first ticked one (or the site of a pasted link) is the main search,
    with willhaben's own filters when it is willhaben; the others search the same term and price range. Switched-off
@@ -19,15 +19,13 @@
    this wrapper boosts and selects itself from (the address bar follows). Links to other pages and the form that
    creates the agent are left out (hx-boost="false"). #}
 <div id="agent-builder" hx-boost="true" hx-target="#agent-builder" hx-select="#agent-builder" hx-swap="outerHTML show:none" hx-push-url="true">
-{% if builder_error %}{{ ui.msg(builder_error, 'error') }}{% endif %}
 <form method="get" action="/agents/new" id="agent-sites" class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-2">
-  <span class="text-[12.5px] text-muted">{{ _("Sites") }}</span>
+  <span class="text-[12.5px] text-muted">{{ _("Platforms") }}</span>
   {% for pc in platform_choices %}<label class="flex cursor-pointer items-center gap-1.5"><input type="checkbox" name="sites" value="{{ pc.id }}" class="checkbox checkbox-sm"{% if pc.id in chosen %} checked{% endif %}{% if not pc.can('keyword_search') and pc.id != platform.id %} disabled{% endif %} onchange="this.form.requestSubmit()">{{ pc.name }}{% if pc.id == platform.id and chosen|length > 1 %} <small class="text-muted">{{ _("main search") }}</small>{% endif %}</label>{% endfor %}
   {% if preview.keyword %}<input type="hidden" name="keyword" value="{{ preview.keyword }}">{% endif %}
   {% if preview.price_from is not none %}<input type="hidden" name="price_from" value="{{ preview.price_from|int }}">{% endif %}
   {% if preview.price_to is not none %}<input type="hidden" name="price_to" value="{{ preview.price_to|int }}">{% endif %}
   {% if url %}<input type="hidden" name="url" value="{{ url }}" data-site="{{ platform.id }}">{% endif %}
-  {% for pc in platform_off %}<a href="/settings/{{ pc.id }}" hx-boost="false" class="inline-flex items-center gap-1 rounded-full border border-dashed border-base-300 px-2.5 py-0.5 text-[12.5px] text-muted no-underline hover:border-primary hover:text-primary" title="{{ _('Switched off – its settings page has the switch') }}">{{ pc.name }} <small class="opacity-75">{{ _("off") }}</small></a>{% endfor %}
 </form>
 <script>(() => { const f = document.getElementById('agent-sites'); f.addEventListener('change', e => {
   // the link or filter state belongs to the main site: unticking that site drops it (before the tick's own handler
@@ -35,26 +33,33 @@
   const u = f.querySelector('input[name=url]'); if (!u || e.target.name !== 'sites') return;
   if (e.target.value === u.dataset.site && !e.target.checked) u.remove();
 }, true); })();</script>
-{% if platform_off %}<p class="mb-4 text-[12.5px] text-muted">{{ _("{sites} can also be watched once you switch them on in the settings.", sites=platform_off|map(attribute='name')|join(', ')) }} <a class="link link-primary" href="/settings/{{ platform_off[0].id }}" hx-boost="false">{{ _("Switch on") }} →</a></p>{% else %}<div class="mb-4"></div>{% endif %}
-<form method="get" action="/agents/new" class="mb-3 flex flex-nowrap items-center gap-2.5">
-  {% for sid in chosen %}<input type="hidden" name="sites" value="{{ sid }}">{% endfor %}
-  <label class="input h-[42px] flex-1 rounded-[10px] bg-base-100">
-    {{ ui.icon('external', 16, 2, 'text-muted') }}
-    <input type="url" name="url" placeholder="{{ _('Paste a search link from {sites}', sites=platform_choices|map(attribute='name')|join(', ')) }}" class="grow text-[15px]">
-  </label>
-  <button class="btn h-[42px] rounded-[10px]">{{ _("Use link") }}</button>
-</form>
-<form method="get" action="/agents/new" class="mb-4 flex flex-wrap items-center gap-2.5">
+{# switched off: one grey line (design 12-06), each name leading to its switch #}
+{% if platform_off %}<p class="mb-4 text-[12.5px] text-muted" data-sites-off>{{ _("{sites} can also be watched once you switch them on in the settings.", sites=platform_off|map(attribute='name')|join(', ')) }}
+  {{ _("Switch on:") }} {% for pc in platform_off %}<a class="link link-primary no-underline" href="/settings/{{ pc.id }}" hx-boost="false">{{ pc.name }}</a>{{ ', ' if not loop.last }}{% endfor %}</p>{% else %}<div class="mb-4"></div>{% endif %}
+{# one field for a search term or a search link (design 12-06): a link is sent as url= (the site is recognised), a
+   term as keyword= – before, two fields with a button each #}
+<form method="get" action="/agents/new" class="mb-4 flex flex-wrap items-center gap-2.5" data-term-or-link>
   {% if wh %}<input type="hidden" name="url" value="{{ url }}">{% else %}<input type="hidden" name="platform" value="{{ platform.id }}">{% endif %}
   {% for sid in chosen %}<input type="hidden" name="sites" value="{{ sid }}">{% endfor %}
   <label class="input h-[42px] min-w-[240px] flex-1 rounded-[10px] bg-base-100">
     {{ ui.icon('search', 16, 2, 'text-muted') }}
-    <input type="search" name="keyword" id="agent-keyword" value="{{ (f.keyword if f else (preview.keyword or url_param(url, 'keyword'))) or '' }}" placeholder="{{ _('What are you looking for? e.g. carbon road bike') }}" autofocus class="grow text-[15px]">
+    <input type="search" name="keyword" id="agent-keyword" value="{{ (f.keyword if f else (preview.keyword or url_param(url, 'keyword'))) or '' }}" placeholder="{{ _('What are you looking for? e.g. carbon road bike – or paste a search link') }}" autofocus class="grow text-[15px]">
   </label>
   {% if not wh %}<input name="price_from" inputmode="numeric" value="{{ preview.price_from|int if preview.price_from is not none else '' }}" placeholder="{{ _('from') }} €" class="input h-[42px] w-24 rounded-[10px] bg-base-100">
   <input name="price_to" inputmode="numeric" value="{{ preview.price_to|int if preview.price_to is not none else '' }}" placeholder="{{ _('to') }} €" class="input h-[42px] w-24 rounded-[10px] bg-base-100">{% endif %}
-  <button class="btn btn-primary h-[42px] rounded-[10px]">{{ _("Search") }}</button>
+  <button class="btn h-[42px] rounded-[10px]">{{ _("Search") }}</button>
 </form>
+{% if builder_error %}<p class="-mt-2 mb-4 text-[13px] text-error" data-builder-error>{{ builder_error }}</p>{% endif %}
+<script>(() => {
+  // a pasted link goes as url= and replaces the current search; a term stays keyword= (capture: before htmx sends)
+  const f = document.querySelector('form[data-term-or-link]'); if (!f || f.dataset.wired) return; f.dataset.wired = 1;
+  f.addEventListener('submit', () => {
+    const q = f.querySelector('#agent-keyword');
+    if (!/^https?:\/\//i.test(q.value.trim())) return;
+    f.querySelectorAll('input[name=url], input[name=platform], input[name=price_from], input[name=price_to]').forEach(x => x.remove());
+    q.name = 'url';
+  }, true);
+})();</script>
 {% if f or preview.url %}
 <div class="grid grid-cols-1 items-start gap-5 {{ 'md:grid-cols-[260px_minmax(0,1fr)]' if f else '' }}">
   {% if f %}<aside class="flex flex-col">

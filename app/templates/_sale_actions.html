@@ -24,7 +24,7 @@
       {% if buyer %}<small class="text-muted">{{ _("to this buyer") if mine else _("to someone else") }}</small>{% endif %}{% endif %}
     {% if wh.pending %}{{ ui.pending('ad:' ~ a.ad_id, {'sold': _("Marking as sold…"), 'reserved': _("Marking as reserved…"), 'unreserve': _("Removing the reservation…")}[wh.pending],
                                      {'sold': _("Queued: mark as sold"), 'reserved': _("Queued: mark as reserved"), 'unreserve': _("Queued: remove the reservation")}[wh.pending]) }}
-    {% elif wh.status in ('sold', 'reserved') %}{{ ui.pill(_("willhaben: {status}", status=_("sold") if wh.status == 'sold' else _("reserved")), '', dot=false) }}
+    {% elif wh.status in ('sold', 'reserved') %}{{ ui.pill(_("willhaben: {status}", status=_("sold") if wh.status == 'sold' else _("reserved")), 'ok' if wh.status == 'sold' else 'warn') }}
     {% elif kind and wh.status != 'deleted' %}{# marked here, not (yet) on willhaben: offer the step #}
       <form method="post" action="/sold/{{ a.ad_id }}/willhaben" hx-post="/sold/{{ a.ad_id }}/willhaben" class="contents">{{ hidden }}<input type="hidden" name="kind" value="{{ kind }}">
         <button class="btn btn-ghost btn-xs h-6 min-h-6 px-1.5 font-medium text-warning" title="{{ _('Not marked on willhaben yet – mark it there now.') }}">{{ ui.icon('alert', 12) }}{{ _("Mark on willhaben") }}</button></form>
@@ -72,7 +72,7 @@
     {% endif %}
     {% if kind == 'sold' and (not st or kind == 'reserved') %}
     <form method="post" action="/sold/{{ a.ad_id }}/reset" hx-post="/sold/{{ a.ad_id }}/reset">{{ hidden }}<input type="hidden" name="kind" value="sold">
-      <button class="{{ 'btn btn-ghost text-error hover:bg-bad-soft' if inline else 'btn btn-ghost btn-sm w-full justify-start font-normal text-error hover:bg-bad-soft' }}" title="{{ _('Only here – willhaben cannot undo “sold”.') }}">{{ _("Not sold after all") }}</button></form>
+      <button class="{{ 'btn whitespace-nowrap max-sm:px-2 max-sm:text-[13px]' if inline else 'btn btn-sm w-full justify-start font-normal' }}" title="{{ _('Only here – willhaben cannot undo “sold”.') }}">{{ _("Not sold after all") }}</button></form>
     {% endif %}
   </div>
   {% endif %}

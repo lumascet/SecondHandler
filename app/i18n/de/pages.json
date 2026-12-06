@@ -249,5 +249,18 @@
  "expire in {n} days": "laufen in {n} Tagen ab",
  "Showing": "Zeigen",
  "All seen": "Alle gesehen",
- "Filter": "Filter"
+ "Filter": "Filter",
+ "Claude proposes a sharper instruction · look": "Claude schlägt eine schärfere Anweisung vor · ansehen",
+ "Open the search on {platform}": "Suche auf {platform} öffnen",
+ "Direct search · check an ad": "Direktsuche · Anzeige prüfen",
+ "searches per platform · {used}/{budget} willhaben requests this hour": "Suchen je Plattform · {used}/{budget} willhaben-Anfragen diese Stunde",
+ "Use again": "Wieder verwenden",
+ "Sale: {title}": "Verkauf: {title}",
+ "Sold to": "Verkauft an",
+ "Reserved for": "Reserviert für",
+ "not from a chat": "nicht aus einem Chat",
+ "The wrong chat? Pick the right one – the sale and the notices to the others follow.": "Falscher Chat? Den richtigen wählen – Verkauf und Hinweise an die anderen folgen.",
+ "A search term or a search link from a site – the agent then checks it at human-like intervals.": "Ein Suchbegriff oder ein Suchlink einer Plattform – der Agent prüft ihn dann in menschlichen Abständen.",
+ "What are you looking for? e.g. carbon road bike – or paste a search link": "Was suchst du? z. B. Carbon-Rennrad – oder einen Suchlink einfügen",
+ "Switch on:": "Einschalten:"
 }

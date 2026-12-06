@@ -13,7 +13,8 @@
 </label>
 {%- endmacro %}
 {% call ui.head(_("Search agents"), _("Watch searches on {sites} and report new ads and price drops. Checks run at irregular, human-like intervals and slow down at night.", sites=platforms_all()|map(attribute='name')|join(', '))) %}
-  <a href="/agent-sim" class="btn" data-agent-sim>{{ ui.icon('play', 14) }}{{ _("Simulator") }}</a>
+  <a href="/agent-sim" class="link link-primary px-1 text-[13px] no-underline" data-agent-sim>{{ _("Simulator") }} →</a>
+  {% if agents %}<button type="button" class="btn btn-ghost" @click="$dispatch('agents-select')" data-select-mode>{{ _("Select") }}</button>{% endif %}
   <a href="/agents/new" class="btn btn-primary">+ {{ _("New search agent") }}</a>
 {% endcall %}
 {% if quiet and quiet.active and agents %}
@@ -26,12 +27,13 @@
 {% if agents %}
 {# several agents at once: the cards' boxes belong to this form; each field left at "unchanged" stays as it is.
    Sent in the background: the grid of cards swaps itself in (the boxes come back unticked, so the count starts over) #}
-<div x-data="{ n: 0, count() { this.n = document.querySelectorAll('input[form=agents-bulk][name=ids]:checked').length }, all(on) { document.querySelectorAll('input[form=agents-bulk][name=ids]').forEach(c => c.checked = on); this.count() } }" @change="count()" @htmx:after-settle="count()">
-<form id="agents-bulk" method="post" action="/agents/bulk" x-show="n" x-cloak data-bulk-bar
+<div x-data="{ n: 0, selecting: false, count() { this.n = document.querySelectorAll('input[form=agents-bulk][name=ids]:checked').length }, all(on) { document.querySelectorAll('input[form=agents-bulk][name=ids]').forEach(c => c.checked = on); this.count() } }" @change="count()" @htmx:after-settle="count()"
+     @agents-select.window="selecting = !selecting; if (!selecting) all(false)" class="group/agents" :class="selecting && 'selecting'">
+<form id="agents-bulk" method="post" action="/agents/bulk" x-show="n || selecting" x-cloak data-bulk-bar
       hx-post="/agents/bulk" hx-target="#agents-grid" hx-select="#agents-grid" hx-swap="outerHTML" hx-select-oob="#flash"
       class="sticky top-2 z-20 mb-4 flex flex-col gap-3 rounded-box border border-primary bg-base-100 px-4 py-3 shadow-lg">
   <div class="flex flex-wrap items-center gap-2"><strong x-text="{{ _('{n} selected')|tojson|forceescape }}.replace('{n}', n)"></strong>
-    <span class="ml-auto flex gap-1.5"><button type="button" class="btn btn-sm btn-ghost" @click="all(true)">{{ _("Select all") }}</button><button type="button" class="btn btn-sm btn-ghost" @click="all(false)">{{ _("Cancel") }}</button></span></div>
+    <span class="ml-auto flex gap-1.5"><button type="button" class="btn btn-sm btn-ghost" @click="all(true)">{{ _("Select all") }}</button><button type="button" class="btn btn-sm btn-ghost" @click="all(false); selecting = false">{{ _("Cancel") }}</button></span></div>
   {% set keep = _("unchanged") %}
   <div class="grid grid-cols-1 gap-3 text-[13px] sm:grid-cols-3">
     {% for name, label, on, off in [('enabled', _("Running"), _("Resume"), _("Pause")), ('notify', _("Push"), _("on"), _("off")), ('drops', _("Report price drops"), _("on"), _("off")), ('screen', _("Claude screening"), _("on"), _("off"))] %}
@@ -53,7 +55,7 @@
   {% set busy = ('agent:' ~ a.id) in checking %}
   <div x-data{% if refine_open == a.id %} x-init="$nextTick(() => $el.querySelector('dialog').showModal())"{% endif %} id="agent-{{ a.id }}" class="flex min-w-0 flex-col"{% if busy %} data-pending-key="agent:{{ a.id }}"{% endif %}>
     <article class="relative flex flex-1 flex-col overflow-hidden rounded-box border border-base-300 bg-base-100 {{ '' if a.enabled else 'opacity-70' }}">
-      <label class="absolute top-1.5 left-1.5 z-10 flex cursor-pointer rounded-md bg-black/55 p-1.5" title="{{ _('Select') }}"><input type="checkbox" form="agents-bulk" name="ids" value="{{ a.id }}" class="checkbox checkbox-xs border-white/80" aria-label="{{ _('Select') }}: {{ a.name }}"></label>
+      <label class="absolute top-1.5 left-1.5 z-10 hidden cursor-pointer rounded-md bg-black/55 p-1.5 group-[.selecting]/agents:flex" title="{{ _('Select') }}"><input type="checkbox" form="agents-bulk" name="ids" value="{{ a.id }}" class="checkbox checkbox-xs border-white/80" aria-label="{{ _('Select') }}: {{ a.name }}"></label>
       {# phone: a shorter strip, and a slim one when no hit has a picture #}
       {% set has_pics = thumbs.get(a.id, [])|selectattr('image_url')|list|length > 0 %}
       <div class="grid shrink-0 grid-cols-4 gap-px bg-base-300 sm:h-24 {{ 'h-16' if has_pics else 'h-9' }}">
@@ -69,33 +71,34 @@
           {% set site_ids = agent_sites(a) %}{% set site_names = [] %}{% for pid in site_ids %}{% set _x = site_names.append(platform_name(pid)) %}{% endfor %}
           {# the sites as their marks: a pill of names squeezed the agent's name to nothing (10-28) #}
           {% if platforms_multi() %}<span class="ml-auto flex shrink-0 items-center gap-1" title="{{ site_names|join(' · ') }}" data-agent-sites>{% for pid in site_ids %}{{ ui.site_mark(pid, 14) }}{% endfor %}</span>{% endif %}
-          {% if counts.get(a.id) %}<a href="/hits?agent_id={{ a.id }}" class="badge badge-sm h-5 shrink-0 border-0 bg-primary font-semibold whitespace-nowrap text-primary-content no-underline">{{ _("{n} new", n=counts.get(a.id)) }}</a>
-          {% elif not a.enabled %}{{ ui.pill(_("paused"), '', false, 'shrink-0') }}{% endif %}
+          {# its state as one pill (design 12-06): running, paused or an error #}
+          {% if a.last_error %}{{ ui.pill(_("error"), 'bad', true, 'shrink-0') }}{% elif not a.enabled %}{{ ui.pill(_("paused"), 'warn', true, 'shrink-0') }}{% else %}{{ ui.pill(_("active"), 'ok', true, 'shrink-0') }}{% endif %}
         </div>
         <div class="text-[13px] leading-relaxed text-muted">
-          {{ _("every {n} min", n=a.interval_s // 60) }} · {{ _("last run {ago}", ago=a.last_run_at|ago) }}{% if a.enabled and next_run(a.id) %} · {{ _("next check {time}", time=next_run(a.id)|local('%H:%M')) }}{% endif %}<br>
+          {{ _("every {n} min", n=a.interval_s // 60) }} · {{ _("last run {ago}", ago=a.last_run_at|ago) }}{% if a.enabled and next_run(a.id) %} · {{ _("next check {time}", time=next_run(a.id)|local('%H:%M')) }}{% endif %}{% if counts.get(a.id) %} · <a href="/hits?agent_id={{ a.id }}" class="link link-primary font-medium no-underline" data-new-hits>{{ _("{n} new hits", n=counts.get(a.id)) }}</a>{% endif %}<br>
           {% if a.queries %}{% set kws = a.queries|map(attribute='keyword')|select|unique|join(' · ') %}<span title="{{ kws }}">{{ _("{n} searches: {keywords}", n=a.queries|length, keywords=kws|truncate(90, true, '…')) }}</span><br>{% endif %}
           {% if a.last_rows_found is not none %}{{ _("{n} matching ads on {platform}", n='{:,}'.format(a.last_rows_found).replace(',', '.'), platform=site_names|join(', ')) }}{% endif %}
           {% if not a.notify %} · {{ _("no push") }}{% endif %}{% if a.notify_price_drops %} · {{ _("reports price drops") }}{% endif %}{% if a.geizhals_level %} · {{ _("Geizhals: {level} or cheaper", level=deal_level_label(a.geizhals_level)) }}{% elif a.geizhals_pct %} · {{ _("{pct} % below Geizhals", pct=a.geizhals_pct) }}{% endif %}{% if (a.geizhals_level or a.geizhals_pct) and a.price_with_shipping %} · {{ _("incl. shipping") }}{% endif %}{% if a.max_km %} · {{ _("pickup within {n} km", n=a.max_km) }}{% endif %}{% if a.max_shipping is not none %} · {{ _("shipping up to {price}", price=a.max_shipping|eur) }}{% endif %}{% if a.countries %} · {{ region_label(a.countries) }}{% endif %}{% if a.auto_buy and a.auto_buy_max %} · <span class="font-semibold text-warning" data-auto-buy-line>{{ _("buys automatically up to {price}", price=a.auto_buy_max|eur) }}</span>{% endif %}
         </div>
-        {% if a.screen %}<div class="text-[13px] text-primary" title="{{ a.screen_brief or '' }}">{{ _("Claude screens hits: {rule}", rule=thresholds.get(a.screen_min or 'match', '')) }}{% if a.geizhals_check %} · {{ _("checks the Geizhals product") }}{% endif %}</div>{% endif %}
+        {% if a.screen %}<div class="text-[13px] text-muted" title="{{ a.screen_brief or '' }}">{{ ui.icon('sparkle', 12, 2.5, 'mr-0.5 inline-block align-[-1px] text-primary') }}{{ _("Claude screens hits: {rule}", rule=thresholds.get(a.screen_min or 'match', '')) }}{% if a.geizhals_check %} · {{ _("checks the Geizhals product") }}{% endif %}</div>{% endif %}
+        {% if taste_pending(a.id) %}<button type="button" class="self-start text-left text-[12.5px] text-primary hover:underline" @click="$refs.dlg.showModal()" data-refine-waiting>{{ _("Claude proposes a sharper instruction · look") }}</button>{% endif %}
+        <a href="{{ a.source_url }}" target="_blank" rel="noopener" class="link link-primary self-start text-[12.5px] no-underline" data-source-link>{{ _("Open the search on {platform}", platform=platform_name(a.platform)) }} ↗</a>
         {% if a.last_error %}<div class="text-[13px] text-error">{{ a.last_error }}</div>{% endif %}
       </div>
-      {# actions: a 2 × 2 grid, so no button wraps alone onto a second row #}
-      <footer class="grid grid-cols-2 gap-2 border-t border-base-300 p-2.5">
+      {# actions in one row (design 12-06): Check now, Settings … Pause / Resume quiet on the right #}
+      <footer class="flex flex-wrap items-center gap-2 border-t border-base-300 p-2.5">
         {% if busy %}
         <div class="flex min-w-0 items-center px-1">{{ ui.pending('agent:' ~ a.id, _("Checking…"), _("Queued: check")) }}</div>
         {% else %}
-        <form method="post" action="/agents/{{ a.id }}/run" hx-post="/agents/{{ a.id }}/run" {{ swap|safe }} hx-disabled-elt="find button" class="flex">
-          <button class="btn btn-sm w-full whitespace-nowrap">
+        <form method="post" action="/agents/{{ a.id }}/run" hx-post="/agents/{{ a.id }}/run" {{ swap|safe }} hx-disabled-elt="find button">
+          <button class="btn btn-sm whitespace-nowrap">
             <span class="loading loading-spinner loading-xs hidden busy:inline-block"></span>{{ _("Check now") }}</button>
         </form>
         {% endif %}
-        <form method="post" action="/agents/{{ a.id }}/toggle" hx-post="/agents/{{ a.id }}/toggle" {{ swap|safe }} class="flex">
-          <button class="btn btn-sm w-full whitespace-nowrap">{{ _("Pause") if a.enabled else _("Resume") }}</button>
+        <button type="button" class="btn btn-sm whitespace-nowrap" @click="$refs.dlg.showModal()">{{ _("Settings") }}</button>
+        <form method="post" action="/agents/{{ a.id }}/toggle" hx-post="/agents/{{ a.id }}/toggle" {{ swap|safe }} class="ml-auto">
+          <button class="btn {{ 'btn-ghost' if a.enabled else '' }} btn-sm whitespace-nowrap">{{ _("Pause") if a.enabled else _("Resume") }}</button>
         </form>
-        <button type="button" class="btn btn-ghost btn-sm w-full whitespace-nowrap" @click="$refs.dlg.showModal()">{{ _("Settings") }}</button>
-        <a href="{{ a.source_url }}" target="_blank" rel="noopener" class="btn btn-ghost btn-sm w-full whitespace-nowrap text-muted">{{ _("on {platform}", platform=platform_name(a.platform)) }} ↗</a>
       </footer>
     </article>
 

@@ -5,20 +5,24 @@
 {# an ad with a quantity sells piece by piece: willhaben and the other buyers only hear of it with the last piece #}
 {% set pieces_left = is_sold and stock and stock.remaining > 0 %}
 {% if pieces_left %}{% set left_line = _("{left} piece left – the ad stays online on willhaben; the others are told only with the last piece", left=1) if stock.remaining == 1 else _("{left} pieces left – the ad stays online on willhaben; the others are told only with the last piece", left=stock.remaining) %}{% endif %}
-<div class="mx-auto flex max-w-[760px] min-w-0 flex-col gap-4">
+<div class="mx-auto flex w-full max-w-[860px] min-w-0 flex-col gap-4">
   <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px]">
     {% if buyer %}<a class="link link-primary inline-flex items-center gap-1 no-underline" href="/chats/{{ buyer.id }}">{{ ui.icon('back', 14) }}{{ _("Chat with {name}", name=buyer.partner_name or _('unknown')) }}</a><span class="text-muted">·</span>{% endif %}
     <a class="link link-primary inline-flex items-center gap-1 no-underline" href="/myads?ad={{ ad_id }}">{{ ui.icon('back', 14) }}{{ _("My ads") }}</a>
   </div>
-  <h1 class="text-xl break-words">{{ _("Sale") }} · {{ title }}</h1>
+  <h1 class="text-xl break-words">{{ _("Sale: {title}", title=title) }}</h1>
 
-  {# the buyer: who the sale or reservation is for, and who is left out of the notices below (swaps the page's parts) #}
-  <form method="get" action="/sold/{{ ad_id }}" class="flex flex-wrap items-center gap-2" hx-get="/sold/{{ ad_id }}" hx-trigger="change" hx-target="#sale-page" hx-select="#sale-page" hx-swap="outerHTML" hx-push-url="true">
+  {# the buyer: who the sale or reservation is for, and who is left out of the notices below (swaps the page's parts);
+     a box with its label (design 12-06), still changeable when the wrong chat was picked #}
+  <form method="get" action="/sold/{{ ad_id }}" class="flex flex-col gap-2.5 rounded-box border border-base-300 bg-base-100 px-5 py-4" hx-get="/sold/{{ ad_id }}" hx-trigger="change" hx-target="#sale-page" hx-select="#sale-page" hx-swap="outerHTML" hx-push-url="true" data-sale-buyer>
+    {{ ui.box_title(_("Buyer")) }}
     <input type="hidden" name="kind" value="{{ kind }}">
-    <select name="buyer" aria-label="{{ _('Buyer') }}" class="select select-sm w-auto max-w-full">
-      <option value="">{{ _("Buyer: not from a chat") }}</option>
-      {% for c in convs %}<option value="{{ c.id }}" {% if buyer and buyer.id == c.id %}selected{% endif %}>{{ _("Buyer: {name}", name=c.partner_name or c.id) }}</option>{% endfor %}
-    </select>
+    <label class="grid grid-cols-1 gap-1.5 sm:grid-cols-[130px_minmax(0,1fr)] sm:items-center"><span class="text-[13px] text-muted">{{ _("Sold to") if is_sold else _("Reserved for") }}</span>
+      <select name="buyer" aria-label="{{ _('Buyer') }}" class="select select-sm w-auto max-w-full bg-base-200">
+        <option value="">{{ _("not from a chat") }}</option>
+        {% for c in convs %}<option value="{{ c.id }}" {% if buyer and buyer.id == c.id %}selected{% endif %}>{{ c.partner_name or c.id }}</option>{% endfor %}
+      </select></label>
+    <small class="text-[12.5px] text-muted">{{ _("The wrong chat? Pick the right one – the sale and the notices to the others follow.") }}</small>
     <noscript><button class="btn btn-sm">{{ _("Show") }}</button></noscript>
   </form>
 
@@ -26,14 +30,14 @@
   <div id="sale-page" class="flex flex-col gap-4">
   {# one click: sold / reserved here and on willhaben (_sale_actions.html); the page's parts follow #}
   <section class="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 px-5 py-4">
-    <h2 class="text-base font-semibold">{{ _("Sold or reserved") }}</h2>
+    <h2 class="text-[14px] font-semibold">{{ _("Sold or reserved") }}</h2>
     {% with p = panel, target = '#sale-page', next = '/sold/' ~ ad_id ~ '?kind=' ~ kind ~ ('&buyer=' ~ buyer.id if buyer else ''), oob = '', inline = true %}{% include "_sale_actions.html" %}{% endwith %}
     <p class="text-xs text-muted">{{ _("Nothing happens without your click. The willhaben step runs in the background; a sale waits a few seconds there, so you can take it back.") }}</p>
   </section>
 
   {% if stock %}
   <section id="stock" class="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 px-5 py-4">
-    <div class="flex flex-wrap items-center gap-2"><h2 class="text-base font-semibold">{{ _("Stock") }}</h2>
+    <div class="flex flex-wrap items-center gap-2"><h2 class="text-[14px] font-semibold">{{ _("Stock") }}</h2>
       {{ ui.pill(_("{left} of {total} pieces left", left=stock.remaining, total=stock.quantity), 'ok' if stock.remaining else 'warn', dot=false) }}</div>
     {% if sales %}
     <div class="overflow-x-auto">
@@ -61,7 +65,7 @@
 
 
   <section id="step2" class="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 px-5 py-4">
-    <h2 class="text-base font-semibold">{{ _("Tell the other buyers") }}</h2>
+    <h2 class="text-[14px] font-semibold">{{ _("Tell the other buyers") }}</h2>
     {% set drafts = others | selectattr('draft') | list %}
     {% if pieces_left %}
     <p class="text-[13px] text-muted">{{ left_line }}</p>

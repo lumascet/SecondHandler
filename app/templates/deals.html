@@ -21,7 +21,7 @@
   <div x-data="{ mode: '{{ 'direct' if direct else 'ai' }}' }" class="flex min-w-0 flex-col gap-5">
     <nav id="ps-mode" class="inline-flex flex-wrap gap-0.5 self-start rounded-field border border-base-300 bg-base-100 p-[3px]">
       <button type="button" data-mode="ai" class="inline-flex items-center gap-1.5 rounded-md px-3 py-1" :class="mode === 'ai' ? 'bg-brand-soft font-semibold text-primary' : 'hover:bg-hover'" @click="mode = 'ai'">{{ _("AI search") }}</button>
-      <button type="button" data-mode="direct" class="inline-flex items-center gap-1.5 rounded-md px-3 py-1" :class="mode === 'direct' ? 'bg-brand-soft font-semibold text-primary' : 'hover:bg-hover'" @click="mode = 'direct'">{{ _("Direct search") }}</button>
+      <button type="button" data-mode="direct" class="inline-flex items-center gap-1.5 rounded-md px-3 py-1" :class="mode === 'direct' ? 'bg-brand-soft font-semibold text-primary' : 'hover:bg-hover'" @click="mode = 'direct'">{{ _("Direct search · check an ad") }}</button>
     </nav>
     {# the AI search: the description first; the options fold behind a one-line summary of what is set. With a result
        below and nothing to prefill, the whole form folds to one line so the offers come first #}
@@ -58,7 +58,7 @@
       {# the summary of the options and the button: one line #}
       <div class="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-base-300 px-5 py-2.5">
         <button type="button" class="btn btn-sm btn-ghost -ml-2 gap-1.5" @click="opts = !opts" :aria-expanded="opts" data-ps-options-toggle>{{ ui.icon('sliders', 15) }}{{ _("Options") }}<span class="text-muted transition-transform" :class="opts && 'rotate-180'">{{ ui.icon('chevron-down', 13) }}</span></button>
-        <div class="order-last flex min-w-0 basis-full flex-wrap gap-1 sm:order-none sm:basis-0 sm:flex-1" data-ps-summary><template x-for="s in summary()"><span class="rounded-full bg-base-200 px-2 py-px text-[12px] whitespace-nowrap text-muted" x-text="s"></span></template></div>
+        <div class="order-last min-w-0 basis-full text-[12.5px] text-muted sm:order-none sm:basis-0 sm:flex-1" data-ps-summary x-text="summary().join(' · ')"></div>
         <button type="submit" id="ps-submit" class="btn btn-primary btn-sm ml-auto px-5" {% if ps_running %}disabled title="{{ _('A product search is still running – wait for it to finish.') }}"{% endif %}>{{ ui.icon('sparkle', 14, 2) }}{{ _("Search") }}</button>
       </div>
       {# the options: what is searched, which offers count, what Claude does #}
@@ -97,7 +97,7 @@
           </div>
         </fieldset>
       </div>
-      <p class="m-0 border-t border-base-300 px-5 py-2 text-[12px] text-muted">{{ _("Costs up to") }} <strong id="ps-n" x-text="n[depth]">{{ ps_depths[pst.depth or 'normal'] }}</strong> {{ _("searches per site, each one request per result page ({used} of {budget} willhaben requests used in the last hour)", used=wh_limiter().last_hour, budget=wh_budget()) }} · <span id="ps-calls-photos" x-show="photos">{{ _("Claude: the plan, one call per {n} offers ranked, the photo check.", n=ps_batch) }}</span><span id="ps-calls-text" x-show="!photos" x-cloak>{{ _("Claude: the plan and one call per {n} offers ranked.", n=ps_batch) }}</span></p>
+      <p class="m-0 border-t border-base-300 px-5 py-2 text-[12px] text-muted">≈ <strong id="ps-n" x-text="n[depth]">{{ ps_depths[pst.depth or 'normal'] }}</strong> {{ _("searches per platform · {used}/{budget} willhaben requests this hour", used=wh_limiter().last_hour, budget=wh_budget()) }} · <span id="ps-calls-photos" x-show="photos">{{ _("Claude: the plan, one call per {n} offers ranked, the photo check.", n=ps_batch) }}</span><span id="ps-calls-text" x-show="!photos" x-cloak>{{ _("Claude: the plan and one call per {n} offers ranked.", n=ps_batch) }}</span></p>
       </div>
     </form>
     <section id="ps-direct" x-show="mode === 'direct'"{% if not direct %} x-cloak{% endif %} class="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 px-5 py-4">

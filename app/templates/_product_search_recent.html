@@ -20,7 +20,7 @@
         </span>
       </a>
       {% if not running and s.status != 'asking' %}
-      <a href="/deals?from={{ s.id }}#ps-form" class="btn btn-ghost btn-sm btn-square text-muted hover:text-base-content" title="{{ _('New search with this text') }}" aria-label="{{ _('New search with this text') }}">{{ ui.icon('edit', 16) }}</a>
+      <a href="/deals?from={{ s.id }}#ps-form" class="btn btn-sm" title="{{ _('New search with this text') }}">{{ _("Use again") }}</a>
       {% endif %}
     </div>
     {% endfor %}
