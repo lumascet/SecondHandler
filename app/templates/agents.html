@@ -104,59 +104,28 @@
 
     {# settings: a drawer from the right (daisyUI modal-end) #}
     <dialog x-ref="dlg" class="modal modal-end" @click.self="$refs.dlg.close()" aria-label="{{ _('Settings') }}">
-      <div class="modal-box flex h-full max-h-none w-[min(460px,100%)] max-w-none flex-col gap-0 rounded-none p-0">
-        <header class="flex items-center gap-3 border-b border-base-300 px-5 pt-[18px] pb-3.5">
-          <div class="min-w-0 flex-1">
-            {{ ui.eyebrow(_("Search agent")) }}
-            <h2 class="truncate text-[17px]">{{ a.name }}</h2>
+      <div class="modal-box flex h-full max-h-none w-[min(520px,100%)] max-w-none flex-col gap-0 rounded-none p-0">
+        {# head (design 12-06): the name (editable, part of the form below), its state and Pause, what its search finds #}
+        <header class="flex flex-col gap-1.5 border-b border-base-300 px-5 pt-4 pb-3">
+          {# phone: the name on its own line with the close button, the state and Pause below #}
+          <div class="flex flex-wrap items-center gap-2">
+            <input name="name" value="{{ a.name }}" form="agent-form-{{ a.id }}" aria-label="{{ _('Name') }}" class="input input-ghost min-w-0 flex-1 px-1 text-[17px] font-semibold max-sm:basis-[calc(100%-3rem)]">
+            {% if a.last_error %}{{ ui.pill(_("error"), 'bad', true, 'shrink-0 max-sm:order-2') }}{% elif not a.enabled %}{{ ui.pill(_("paused"), 'warn', true, 'shrink-0 max-sm:order-2') }}{% else %}{{ ui.pill(_("active"), 'ok', true, 'shrink-0 max-sm:order-2') }}{% endif %}
+            <form method="post" action="/agents/{{ a.id }}/toggle" hx-post="/agents/{{ a.id }}/toggle" {{ swap|safe }} class="max-sm:order-2"><button class="btn btn-ghost btn-sm">{{ _("Pause") if a.enabled else _("Resume") }}</button></form>
+            <button class="btn btn-ghost btn-sm btn-square max-sm:order-1" type="button" @click="$refs.dlg.close()" aria-label="{{ _('Close') }}">{{ ui.icon('x', 16) }}</button>
           </div>
-          <a href="{{ a.source_url }}" target="_blank" rel="noopener" class="link link-primary text-[13px] whitespace-nowrap no-underline">{{ _("Search on {platform}", platform=platform_name(a.platform)) }} ↗</a>
-          <button class="btn btn-ghost btn-sm btn-square" type="button" @click="$refs.dlg.close()" aria-label="{{ _('Close') }}">{{ ui.icon('x', 16) }}</button>
+          <span class="px-1 text-[12.5px] text-muted">{{ _("every {n} min", n=a.interval_s // 60) }} · {{ _("last run {ago}", ago=a.last_run_at|ago) }} · <a href="{{ a.source_url }}" target="_blank" rel="noopener" class="link link-primary no-underline">{% if a.last_rows_found is not none %}{{ _("{n} matching ads on {platform}", n='{:,}'.format(a.last_rows_found).replace(',', '.'), platform=platform_name(a.platform)) }}{% else %}{{ _("Search on {platform}", platform=platform_name(a.platform)) }}{% endif %} ↗</a></span>
         </header>
-        <form method="post" action="/agents/{{ a.id }}/edit" hx-post="/agents/{{ a.id }}/edit" {{ swap|safe }} class="flex flex-1 flex-col gap-3.5 px-5 py-[18px]">
-          <label class="flex flex-col gap-1.5"><span class="text-[12.5px] text-muted">{{ _("Name") }}</span><input name="name" value="{{ a.name }}" class="input w-full bg-base-200"></label>
-          <label class="flex flex-col gap-1.5"><span class="text-[12.5px] text-muted">{{ _("Check every (minutes)") }}</span><input type="number" name="interval_min" value="{{ a.interval_s // 60 }}" min="{{ settings.min_agent_interval_s // 60 }}" class="input w-full bg-base-200"></label>
-          <div class="border-t border-base-300 py-2.5">{{ ui.switch_row(_("Notify"), _("Push to phone / Telegram for new hits"), a.notify, 'name="notify_on"') }}</div>
-          <div class="border-t border-base-300 py-2.5">{{ ui.switch_row(_("Report price drops"), _("Also when an already seen ad gets cheaper"), a.notify_price_drops, 'name="drops_on"') }}</div>
-          {# Geizhals rule: the switch shows the price zone or the percentage; unticked, the agent pushes regardless of Geizhals #}
-          <div class="border-t border-base-300 py-2.5" x-data="{ gh: {{ 'true' if a.geizhals_pct or a.geizhals_level else 'false' }}, lvl: '{{ a.geizhals_level or ('pct' if a.geizhals_pct else 'cheap') }}' }">
-            {{ ui.switch_row(_("Below the Geizhals price"), _("Only show and push ads in this price range, measured against the lowest new price on Geizhals. Dearer ones go to “Filtered” without a push. For ads Geizhals does not know, a price range is judged by their similar ads (your limits for similar ads), else by Claude's price verdict (with the screening on); without either they are pushed as usual."), a.geizhals_pct or a.geizhals_level, 'name="gh_on" x-model="gh"') }}
-            <div x-show="gh" x-cloak class="mt-2 flex flex-col gap-2 text-[13px]">
-              {% set lvl0 = a.geizhals_level or ('pct' if a.geizhals_pct else 'cheap') %}
-              <select name="gh_level" x-model="lvl" class="select select-sm w-full bg-base-200" aria-label="{{ _('Price range') }}">{% for v, lbl in geizhals_levels() %}<option value="{{ v }}"{% if v == lvl0 %} selected{% endif %}>{{ lbl }}</option>{% endfor %}<option value="pct"{% if lvl0 == 'pct' %} selected{% endif %}>{{ _("Own percentage") }}</option></select>
-              <label x-show="lvl === 'pct'" class="flex items-center gap-2"><input type="number" name="gh_pct" min="1" max="95" step="1" value="{{ a.geizhals_pct or 30 }}" class="input input-sm w-20 bg-base-200" aria-label="{{ _('% below the Geizhals new price') }}"><span>{{ _("% below the Geizhals new price") }}</span></label>
-              <label class="flex items-center gap-2"><input type="checkbox" name="gh_ship" class="checkbox checkbox-sm"{% if a.price_with_shipping %} checked{% endif %}><span>{{ _("Price incl. shipping (when the ad ships and its shipping is known)") }}</span></label>
-            </div>
-          </div>
-          {# distance: pickup-only ads farther from home go to "Filtered"; ads that ship always pass #}
-          <div class="border-t border-base-300 py-2.5" x-data="{ km: {{ 'true' if a.max_km else 'false' }} }">
-            {{ ui.switch_row(_("Pickup only nearby"), _("Ads that can only be picked up are shown and pushed only within this distance from your address (Settings → Shipping & pickup). Ads that ship always pass, so do ads without a known place."), a.max_km, 'name="km_on" x-model="km"') }}
-            <label x-show="km" x-cloak class="mt-2 flex items-center gap-2 text-[13px]"><input type="number" name="max_km" min="1" max="2000" step="1" value="{{ a.max_km or 30 }}" class="input input-sm w-24 bg-base-200" aria-label="{{ _('km from home') }}"><span>{{ _("km from home") }}</span>{% if not home_address() %}<span class="text-warning">{{ _("No address set yet") }}</span>{% endif %}</label>
-          </div>
-          {# countries: sites of another country are not searched, a Vinted seller from elsewhere goes to "Filtered" #}
-          <div class="border-t border-base-300 py-2.5">{{ ui.countries(a.countries, region_choices(), region_label(a.countries)) }}</div>
-          {# shipping limit: hits whose known shipping costs more go to "Filtered"; pickup and unknown shipping pass #}
-          <div class="border-t border-base-300 py-2.5" x-data="{ sh: {{ 'true' if a.max_shipping is not none else 'false' }} }">
-            <input type="hidden" name="ship_shown" value="1">
-            {{ ui.switch_row(_("Limit the shipping"), _("Ads whose shipping costs more than this are shown under “Filtered” without a push. Ads for pickup and ads whose shipping is not known pass."), a.max_shipping is not none, 'name="ship_on" x-model="sh"') }}
-            <label x-show="sh" x-cloak class="mt-2 flex items-center gap-2 text-[13px]"><span>{{ _("at most") }}</span><input type="text" inputmode="decimal" name="max_shipping" value="{{ ('%.2f'|format(a.max_shipping)).rstrip('0').rstrip('.') if a.max_shipping is not none else '10' }}" class="input input-sm w-20 bg-base-200" aria-label="{{ _('Maximum shipping in euros') }}"><span>€ {{ _("shipping") }}</span></label>
-          </div>
-          {# auto-buy (app/services/auto_buy.py): a passing hit within the maximum is bought with PayLivery after a countdown #}
-          <div class="border-t border-base-300 py-2.5" x-data="{ ab: {{ 'true' if a.auto_buy else 'false' }} }" data-auto-buy>
-            <input type="hidden" name="auto_buy_shown" value="1">
-            {{ ui.switch_row(_("Buy automatically"), _("A hit that passes this agent and costs at most the maximum (item, shipping and buyer protection) is bought with willhaben PayLivery's “buy now” – after a 2-minute countdown that Telegram's Cancel button stops. You approve 3-D Secure in your bank app. Vinted: not yet."), a.auto_buy, 'name="auto_buy_on" x-model="ab"') }}
-            {% set sp = taste_super_prices(a.id) %}{% if sp %}<p x-show="ab" x-cloak class="mt-1.5 text-[12.5px] text-muted" data-super-prices>{{ _("Your {n} super likes cost {low}–{high} (median {median}): a maximum around the median buys what you would buy.", n=sp.n, low=sp.low|eur, high=sp.high|eur, median=sp.median|eur) }}</p>{% endif %}
-            <label x-show="ab" x-cloak class="mt-2 flex items-center gap-2 text-[13px]"><span>{{ _("at most") }}</span><input type="text" inputmode="decimal" name="auto_buy_max" value="{{ ('%.2f'|format(a.auto_buy_max)).rstrip('0').rstrip('.') if a.auto_buy_max else '' }}" placeholder="€" class="input input-sm w-24 bg-base-200" aria-label="{{ _('Maximum for auto-buy in euros') }}"><span>€ {{ _("incl. shipping and buyer protection") }}</span></label>
-          </div>
+        <form method="post" action="/agents/{{ a.id }}/edit" hx-post="/agents/{{ a.id }}/edit" {{ swap|safe }} id="agent-form-{{ a.id }}" class="flex flex-1 flex-col gap-3 bg-base-200 px-4 pt-4">
           {# Searches: each search term once (it runs on every ticked site; × removes it everywhere), the searches without
              a term (a pasted filter link, one site each), terms added before Save, then the sites. Save applies it all
              with plain form fields; Alpine (agentSearches, end of page) previews: the count, added rows, warnings. #}
           {% set srch = agent_search_items(a) %}{% set choices = srch.choices %}
           {% set last = srch.terms|length + srch.filters|length == 1 %}
           {% set remove_term = _("Remove from every site") if choices|length > 1 else _("Remove") %}
-          <div class="rounded-box border border-base-300 bg-base-200 px-3.5 py-3" x-data="agentSearches({{ srch.js|tojson|forceescape }})">
+          <div class="rounded-box border border-base-300 bg-base-100 px-4 py-3.5" x-data="agentSearches({{ srch.js|tojson|forceescape }})">
             <div class="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-              {{ ui.box_title(_("Searches from product search #{id}", id=a.search_id) if a.search_id else _("Searches")) }}
+              {{ ui.box_title(_("What is searched")) }}{% if a.search_id %}<small class="text-[12px] text-muted">{{ _("from product search #{id}", id=a.search_id) }}</small>{% endif %}
               <small class="text-[12px] text-muted tabular-nums" x-text="perCheck()">{{ _("1 search per check") if srch.per_check == 1 else _("{n} searches per check", n=srch.per_check) }}</small>
             </div>
             <ul class="divide-y divide-base-300 overflow-hidden rounded-field border border-base-300 bg-base-100" aria-label="{{ _('Searches') }}">
@@ -210,7 +179,7 @@
             {# the sites, chosen once for every term: a ticked site gets every term, an unticked one loses its searches #}
             <input type="hidden" name="sites_shown" value="1">
             <div class="mt-3 flex flex-wrap items-center gap-1.5">
-              <span class="mr-0.5 text-[12.5px] text-muted">{{ _("Sites:") }}</span>
+              <span class="mr-0.5 text-[12.5px] text-muted">{{ _("Platforms:") }}</span>
               {% for pc in choices %}{% set off = pc.id not in srch.js.fill %}<label class="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-base-300 bg-base-100 px-3 py-1 text-[13px] hover:border-primary has-[:checked]:border-primary has-[:checked]:bg-brand-soft has-[:checked]:text-primary has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-primary"{% if off %} title="{{ _('{name} is switched off in Settings → Platforms', name=pc.name) }}"{% endif %}><input type="checkbox" name="sites" value="{{ pc.id }}" class="checkbox checkbox-primary checkbox-xs"{% if pc.id in srch.js.sites %} checked{% endif %} x-model="sites">{{ pc.name }}{% if off %}<small class="text-[11px] opacity-65">{{ _("off") }}</small>{% endif %}</label>{% endfor %}
             </div>
             <p x-show="noSite()" x-cloak class="mt-1.5 text-[12px] text-error">{{ _("Choose at least one site.") }}</p>
@@ -220,24 +189,70 @@
             {% endif %}
             <p x-show="sites.length && !left()" x-cloak class="mt-1.5 text-[12px] text-error">{{ _("Keep at least one search, or delete the agent.") }}</p>
             <p x-show="dirty()" x-cloak class="mt-1.5 text-[12px] text-primary">{{ _("Changes apply when you save.") }}</p>
+          <label class="mt-3 flex items-center gap-2 text-[13px]"><span class="flex-1 whitespace-nowrap">{{ _("Check every (minutes)") }}</span><input type="number" name="interval_min" value="{{ a.interval_s // 60 }}" min="{{ settings.min_agent_interval_s // 60 }}" class="input input-sm w-20 bg-base-200"></label>
           </div>
-          <div class="rounded-box border border-base-300 bg-base-200 px-3.5 py-3">{% with screen=a.screen, brief=a.screen_brief, minimum=a.screen_min, hide=screen_hide_set(a), gh_check=a.geizhals_check %}{% include "_screen_fields.html" %}{% endwith %}
+          <section class="flex flex-col gap-1 rounded-box border border-base-300 bg-base-100 px-4 py-3.5" data-agent-group="filters">
+            {{ ui.box_title(_("Which ads count"), 'mb-1') }}
+          {# Geizhals rule: the switch shows the price zone or the percentage; unticked, the agent pushes regardless of Geizhals #}
+          <div class="py-1" x-data="{ gh: {{ 'true' if a.geizhals_pct or a.geizhals_level else 'false' }}, lvl: '{{ a.geizhals_level or ('pct' if a.geizhals_pct else 'cheap') }}' }">
+            {{ ui.switch_row(_("Below the Geizhals price"), _("Only ads below this threshold are reported; dearer ones go to Filtered out without a push."), a.geizhals_pct or a.geizhals_level, 'name="gh_on" x-model="gh"') }}
+            <div x-show="gh" x-cloak class="mt-2 flex flex-col gap-2 text-[13px]">
+              {% set lvl0 = a.geizhals_level or ('pct' if a.geizhals_pct else 'cheap') %}
+              <select name="gh_level" x-model="lvl" class="select select-sm w-full bg-base-200" aria-label="{{ _('Price range') }}">{% for v, lbl in geizhals_levels() %}<option value="{{ v }}"{% if v == lvl0 %} selected{% endif %}>{{ lbl }}</option>{% endfor %}<option value="pct"{% if lvl0 == 'pct' %} selected{% endif %}>{{ _("Own percentage") }}</option></select>
+              <label x-show="lvl === 'pct'" class="flex items-center gap-2"><input type="number" name="gh_pct" min="1" max="95" step="1" value="{{ a.geizhals_pct or 30 }}" class="input input-sm w-20 bg-base-200" aria-label="{{ _('% below the Geizhals new price') }}"><span>{{ _("% below the Geizhals new price") }}</span></label>
+              <label class="flex items-center gap-2"><input type="checkbox" name="gh_ship" class="checkbox checkbox-sm"{% if a.price_with_shipping %} checked{% endif %}><span>{{ _("Price incl. shipping (when the ad ships and its shipping is known)") }}</span></label>
+            </div>
+            <details class="mt-1.5 text-[12px] text-muted"><summary class="cursor-pointer select-none">{{ _("How it works") }}</summary><p class="mt-1 leading-snug">{{ _("Only show and push ads in this price range, measured against the lowest new price on Geizhals. Dearer ones go to “Filtered” without a push. For ads Geizhals does not know, a price range is judged by their similar ads (your limits for similar ads), else by Claude's price verdict (with the screening on); without either they are pushed as usual.") }}</p></details>
+          </div>
+          {# distance: pickup-only ads farther from home go to "Filtered"; ads that ship always pass #}
+          <div class="py-1" x-data="{ km: {{ 'true' if a.max_km else 'false' }} }">
+            {{ ui.switch_row(_("Pickup only nearby"), _("Only ads for pickup within this distance; ads that ship always pass."), a.max_km, 'name="km_on" x-model="km"') }}
+            <label x-show="km" x-cloak class="mt-2 flex items-center gap-2 text-[13px]"><input type="number" name="max_km" min="1" max="2000" step="1" value="{{ a.max_km or 30 }}" class="input input-sm w-24 bg-base-200" aria-label="{{ _('km from home') }}"><span>{{ _("km from home") }}</span>{% if not home_address() %}<span class="text-warning">{{ _("No address set yet") }}</span>{% endif %}</label>
+            <details class="mt-1.5 text-[12px] text-muted"><summary class="cursor-pointer select-none">{{ _("How it works") }}</summary><p class="mt-1 leading-snug">{{ _("Ads that can only be picked up are shown and pushed only within this distance from your address (Settings → Shipping & pickup). Ads that ship always pass, so do ads without a known place.") }}</p></details>
+          </div>
+          {# shipping limit: hits whose known shipping costs more go to "Filtered"; pickup and unknown shipping pass #}
+          <div class="py-1" x-data="{ sh: {{ 'true' if a.max_shipping is not none else 'false' }} }">
+            <input type="hidden" name="ship_shown" value="1">
+            {{ ui.switch_row(_("Limit the shipping"), _("Ads with dearer shipping go to Filtered out without a push."), a.max_shipping is not none, 'name="ship_on" x-model="sh"') }}
+            <label x-show="sh" x-cloak class="mt-2 flex items-center gap-2 text-[13px]"><span>{{ _("at most") }}</span><input type="text" inputmode="decimal" name="max_shipping" value="{{ ('%.2f'|format(a.max_shipping)).rstrip('0').rstrip('.') if a.max_shipping is not none else '10' }}" class="input input-sm w-20 bg-base-200" aria-label="{{ _('Maximum shipping in euros') }}"><span>€ {{ _("shipping") }}</span></label>
+            <details class="mt-1.5 text-[12px] text-muted"><summary class="cursor-pointer select-none">{{ _("How it works") }}</summary><p class="mt-1 leading-snug">{{ _("Ads whose shipping costs more than this are shown under “Filtered” without a push. Ads for pickup and ads whose shipping is not known pass.") }}</p></details>
+          </div>
+          {# countries: sites of another country are not searched, a Vinted seller from elsewhere goes to "Filtered" #}
+          <div class="py-1">{{ ui.countries(a.countries, region_choices(), region_label(a.countries)) }}</div>
+          </section>
+          <div class="rounded-box border border-base-300 bg-base-100 px-4 py-3.5">{% with min_elsewhere=true, screen=a.screen, brief=a.screen_brief, minimum=a.screen_min, hide=screen_hide_set(a), gh_check=a.geizhals_check %}{% include "_screen_fields.html" %}{% endwith %}
             {# what the owner's swipes say: Claude proposes a better instruction from the liked (would buy or not) and discarded hits.
                The drawer's form hands hx-select="#agent-<id>" down: "unset", or the panel's answer is never swapped in #}
             {% set tv = taste_counts(a.id) %}
             <div class="mt-3 flex flex-col gap-2 border-t border-base-300 pt-3" data-refine>
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-[12.5px] text-muted">{{ _("Your verdicts: {liked} liked ({super} would buy), {disliked} discarded", liked=tv.liked, super=tv.super, disliked=tv.disliked) }} · <a class="link link-primary" href="/hits/swipe?agent_id={{ a.id }}">{{ _("Swipe") }}</a></span>
+                <span class="text-[12.5px] text-muted">{{ _("Your verdicts: {liked} liked ({super} would buy), {disliked} discarded", liked=tv.liked, super=tv.super, disliked=tv.disliked) }} · <a class="link link-primary no-underline" href="/hits/swipe?agent_id={{ a.id }}">{{ _("Swipe") }}</a></span>
                 <button type="button" class="btn btn-xs" hx-post="/agents/{{ a.id }}/refine" hx-target="#refine-{{ a.id }}" hx-swap="innerHTML" hx-select="unset" hx-select-oob="unset" hx-disabled-elt="this"
                         title="{{ _('Claude reads the hits you saved and discarded and proposes a sharper instruction for this agent') }}"><span class="loading loading-spinner loading-xs hidden busy:inline-block"></span>{{ ui.icon('sparkle', 13) }}{{ _("Refine with my swipes") }}</button>
               </div>
               {# a proposal Claude made by itself after enough new swipes (taste.propose_if_due) waits here #}
               <div id="refine-{{ a.id }}">{% set pend = taste_pending(a.id) %}{% if pend %}{% with p=pend, agent_id=a.id, error=none, applied=none, auto=true %}{% include "_agent_refine.html" %}{% endwith %}{% endif %}</div>
             </div></div>
-          <footer class="mt-auto flex flex-wrap items-center gap-2 border-t border-base-300 pt-3.5">
+          <section class="flex flex-col gap-1 rounded-box border border-base-300 bg-base-100 px-4 py-3.5" data-agent-group="notify">
+            {{ ui.box_title(_("Notifications"), 'mb-1') }}
+          <div class="py-1">{{ ui.switch_row(_("Notify"), _("Push to phone / Telegram for new hits"), a.notify, 'name="notify_on"') }}</div>
+          <label class="flex items-center gap-2 py-1 text-[13px]" data-notify-min><span class="flex-1 text-muted">{{ _("When Claude screens: notify for") }}</span>
+            <select name="screen_min" class="select select-sm w-auto bg-base-200">{% for v, lbl in thresholds.items() %}<option value="{{ v }}"{% if v == (a.screen_min or 'match') %} selected{% endif %}>{{ lbl }}</option>{% endfor %}</select></label>
+          <div class="py-1">{{ ui.switch_row(_("Report price drops"), _("Also when an already seen ad gets cheaper"), a.notify_price_drops, 'name="drops_on"') }}</div>
+          </section>
+          {# auto-buy (app/services/auto_buy.py): a passing hit within the maximum is bought with PayLivery after a countdown #}
+          <section class="flex flex-col gap-1 rounded-box border border-base-300 bg-base-100 px-4 py-3.5" data-agent-group="buy" x-data="{ ab: {{ 'true' if a.auto_buy else 'false' }} }" data-auto-buy>
+            <input type="hidden" name="auto_buy_shown" value="1">
+            {{ ui.switch_row(_("Buy automatically"), _("With PayLivery “buy now” after a 2-minute countdown – nothing without your bank app."), a.auto_buy, 'name="auto_buy_on" x-model="ab"') }}
+            {% set sp = taste_super_prices(a.id) %}{% if sp %}<p x-show="ab" x-cloak class="mt-1.5 text-[12.5px] text-muted" data-super-prices>{{ _("Your {n} super likes cost {low}–{high} (median {median}): a maximum around the median buys what you would buy.", n=sp.n, low=sp.low|eur, high=sp.high|eur, median=sp.median|eur) }}</p>{% endif %}
+            <label x-show="ab" x-cloak class="mt-2 flex items-center gap-2 text-[13px]"><span>{{ _("at most") }}</span><input type="text" inputmode="decimal" name="auto_buy_max" value="{{ ('%.2f'|format(a.auto_buy_max)).rstrip('0').rstrip('.') if a.auto_buy_max else '' }}" placeholder="€" class="input input-sm w-24 bg-base-200" aria-label="{{ _('Maximum for auto-buy in euros') }}"><span>€ {{ _("incl. shipping and buyer protection") }}</span></label>
+            <details class="mt-1.5 text-[12px] text-muted"><summary class="cursor-pointer select-none">{{ _("How it works") }}</summary><p class="mt-1 leading-snug">{{ _("A hit that passes this agent and costs at most the maximum (item, shipping and buyer protection) is bought with willhaben PayLivery's “buy now” – after a 2-minute countdown that Telegram's Cancel button stops. You approve 3-D Secure in your bank app. Vinted: not yet.") }}</p></details>
+          </section>
+          {# the footer stays in sight while the panel scrolls (it was 2200 px down) #}
+          <footer class="sticky bottom-0 -mx-4 mt-auto flex flex-wrap items-center gap-2 border-t border-base-300 bg-base-100 px-4 py-3">
             <button class="btn btn-primary">{{ _("Save") }}</button>
-            <button type="button" class="btn btn-ghost" @click="$refs.dlg.close()">{{ _("Cancel") }}</button>
-            <a href="/agent-sim?agent={{ a.id }}" class="btn btn-ghost">{{ ui.icon('play', 14) }}{{ _("Test in the simulator") }}</a>
+            <button type="button" class="btn btn-ghost max-sm:hidden" @click="$refs.dlg.close()">{{ _("Cancel") }}</button>
+            <a href="/agent-sim?agent={{ a.id }}" class="link link-primary px-1 text-[13px] no-underline max-sm:hidden">{{ _("Test in the simulator") }}</a>
             <span class="flex-1"></span>
             {# gone for good, no undo: the confirm stays (hx-confirm, since the form sends through htmx); the card vanishes #}
             <button class="btn btn-ghost text-error hover:bg-bad-soft" formaction="/agents/{{ a.id }}/delete" hx-post="/agents/{{ a.id }}/delete" hx-confirm="{{ _('Delete search agent and its hits?') }}">{{ _("Delete agent") }}</button>

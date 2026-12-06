@@ -331,3 +331,17 @@ def test_push_line_uses_first_sentence_only():
                     screen_reason="Guter Preis für ein gepflegtes Rad. Neu kostet es 900 €, gebraucht meist 500–600 €.")
     assert screening.summary(hit) == "Claude: good price: Guter Preis für ein gepflegtes Rad."
     assert screening.short_reason("x" * 300).endswith("…") and len(screening.short_reason("x" * 300)) == 140
+
+
+def test_agent_panel_in_the_drawn_order(client):  # noqa: F811
+    """The agent's settings panel (12-06): what it searches first, then which ads count, Claude, notifications and
+    buying; the name and the state in the head; the footer with Save and Delete last (it stays in sight)."""
+    agent = create_agent(URL)
+    page = client.get("/agents").text
+    panel = page[page.index('id="agent-form-%d"' % agent.id):]
+    marks = [">What is searched<", 'data-agent-group="filters"', ">Claude screening<", 'data-agent-group="notify"',
+             'data-agent-group="buy"', "sticky bottom-0"]
+    assert [panel.index(m) for m in marks] == sorted(panel.index(m) for m in marks)
+    assert 'data-notify-min' in panel and 'name="screen_min"' in panel.split('data-agent-group="notify"')[1]
+    head = page[page.index('form="agent-form-%d"' % agent.id) - 200:page.index('id="agent-form-%d"' % agent.id)]
+    assert 'name="name"' in head and ">active<" in head and "/toggle" in head

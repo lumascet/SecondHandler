@@ -245,7 +245,7 @@ def test_create_from_the_product_search_page(app_client):
 
     page = app_client.get("/agents").text
     assert "3 searches: Geschirrspüler · Spülmaschine · Geschirspüler" in page
-    assert f"Searches from product search #{sid}" in page
+    assert f"from product search #{sid}" in page and ">What is searched<" in page     # its box, first in the panel (12-06)
 
     page = app_client.get(f"/deals?search={sid}").text
     assert f"Search agent #{agents[0].id} exists" in page and 'name="interval_min"' not in page
