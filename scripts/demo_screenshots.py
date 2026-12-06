@@ -523,7 +523,7 @@ def serve(port: int) -> None:
 
 
 # ------------------------------------------------------------------ screenshots
-EXTRA = {"hits-phone", "swipe-phone", "agent-drawer", "tg-swipe", "home", "ad-pane"}     # only when asked for (--only): release notes, not the README
+EXTRA = {"hits-phone", "swipe-phone", "agent-drawer", "tg-swipe", "home", "ad-pane", "agent-settings", "settings-overview", "ad-edit"}     # only when asked for (--only): release notes, not the README
 SHOTS = {
     # name: (path, viewport, action)
     "dashboard": ("/", (1440, 900), None),
@@ -540,6 +540,9 @@ SHOTS = {
     "tg-swipe": ("/tg/hits/swipe", (390, 844), "tg"),       # the Mini App's swipe page
     "home": ("/", (1440, 1000), "no-setup"),                # the start page: to do, buying, selling
     "ad-pane": ("/myads?ad=8a000003", (1440, 1500), None),  # an own ad's pane: actions, sites, settings by group
+    "agent-settings": ("/agents", (1440, 900), "dialog"),   # an agent's settings, the centered window
+    "settings-overview": ("/settings", (1440, 1000), "no-setup"),   # the settings by what you are doing
+    "ad-edit": ("/myads/8a000003/edit", (1440, 1100), None),       # one Save for text, price and photos
 }
 
 
@@ -567,6 +570,9 @@ async def shoot(base: str, out: Path, only: set[str] | None) -> None:
             elif action == "cards":
                 await p.evaluate("document.querySelector('article[id^=hit-]').scrollIntoView(); window.scrollBy(0, -12)")
                 await p.wait_for_timeout(300)
+            elif action == "dialog":        # an agent's settings window, as it opens
+                await p.evaluate("document.querySelector('[x-ref=dlg]').showModal()")
+                await p.wait_for_timeout(500)
             elif action == "drawer":
                 await p.evaluate("document.querySelector('[x-ref=dlg]').showModal()")
                 await p.wait_for_timeout(400)

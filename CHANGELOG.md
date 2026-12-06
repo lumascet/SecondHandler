@@ -3,6 +3,66 @@
 What changed in each release of SecondHandler, newest first. The pictures are in `docs/releases/v<version>/`;
 every GitHub release takes its text from its section here.
 
+## [SecondHandler 0.5.12](https://github.com/lumascet/SecondHandler/releases/tag/v0.5.12)
+
+A release about one design language for the whole app: every page follows the same rules – what needs you first,
+every setting in one place, one word for one action, buttons as wide as their words, text beside every symbol – and
+the pages most used were rebuilt along them, checked against drawn mockups on the desktop and the phone.
+
+<p align="center"><img src="docs/releases/v0.5.12/hits.png" alt="The hits page: labelled filters, Swipe as the one primary button, cards with one price pill and their buttons at the foot" width="860"></p>
+
+### Hits and chats
+
+- **Hits**: every filter names itself (Showing, Search agent, Platform, Sort, Handover, Rating), the count is a
+  badge; Swipe is the one primary button; three cards to a row with one price pill, Claude's verdict in its own line,
+  the price drop and the condition; Save for later, Seen and Ignore at the card's foot, Sync in its status line;
+  "still online" goes unsaid, only an ad that is gone says so; the select boxes appear after "Select". On the phone
+  Filter · All seen · Swipe in equal columns, the filters behind "Filter".
+- **Chats**: each live dot names its platform; what to show and the platform as labelled dropdowns, including
+  "awaiting my reply"; one pill per row (Draft, or Your turn). In a chat the name stays whole, "open on willhaben" is
+  a link, Info, Sync and Done carry their words on the phone too; the draft has Discard draft, Copy, Send and Revise.
+- **One word per action** across the app and the Mini App: Sync (was Reload, Check availability, Update), Save for
+  later, Platform (never "site"), Discard draft / Discard proposal.
+
+### Selling
+
+<p align="center"><img src="docs/releases/v0.5.12/ad-edit.png" alt="The edit page of an own ad: one Save naming the platforms, then Text, Price and Photos" width="860"></p>
+
+- **One Save on an ad's edit page** for text, price and photos, named after the platforms the ad is on ("Save on
+  willhaben and Vinted"); only what changed is sent, as one job. Claude's proposal and its questions in one box, the
+  photos with ← Cover → and Remove in words.
+- **The buyers' view shows the photos in full size**, as willhaben's own ad page does (it showed a ~10 KB preview).
+- **The sale page**: the buyer in a labelled box, still changeable; "Not sold after all" a normal button.
+
+### Search agents
+
+<p align="center"><img src="docs/releases/v0.5.12/agent-settings.png" alt="A search agent's settings in a centered window: What is searched first, then Which ads count, Claude, notifications and buying" width="860"></p>
+
+- **An agent's settings in a centered window**, in the order you think about it: What is searched, Which ads count,
+  Claude screening, Notifications, Buy automatically. The name, its state and Pause in the head; one line under each
+  switch, the long explanations behind "How it works"; Save and Delete always in sight.
+- **The cards**: the state as a pill, new hits as a link, Check now, Settings and a quiet Pause in one row.
+- **New agent**: one field for a search term or a search link.
+
+### Settings
+
+<p align="center"><img src="docs/releases/v0.5.12/settings-overview.png" alt="The settings overview: To do on top, eight groups by what you are doing, switched-off platforms folded" width="860"></p>
+
+- **Eight groups by what you are doing**: Platforms (with quiet hours and the VPN), Buy, Selling, Chats, Shipping,
+  Claude, Notifications, System. Renamed: Answers & chat list, API & webhook, Shipping & labels – the old names still
+  find them in the search.
+- **The overview**: "To do" on top like the start page, every section as a short row with its state; the sidebar
+  shows the same states and folds the switched-off platforms too.
+- A platform's VPN switch has one place, Settings → VPN; its page shows the state and "change →".
+
+### Everywhere else
+
+- No tiny buttons; a box has a title, never the grey uppercase label inside it.
+- The collapsed sidebar has a word under every symbol.
+- Product search: the options' summary as plain words, the cost in one line, "Use again". Swipe: a word under each
+  button. Purchases: the empty state in the list. Simulator: labelled choices. Timeline, browser window, statistics
+  and the bug report tidied along the same rules.
+
 ## [SecondHandler 0.5.11](https://github.com/lumascet/SecondHandler/releases/tag/v0.5.11)
 
 A release about order: an own ad's pane and the start page follow one set of rules – what needs you first, every
