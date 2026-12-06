@@ -36,7 +36,8 @@ def test_parse_detail_fixture():
     assert d.seller_name == "Erika"
     assert d.seller_login_id == "10758884"
     assert d.category_path[0] == "Sport / Sportgeräte"
-    assert d.images[0].endswith("_hoved.jpg")
+    # the photo in full size (referenceImageUrl), not the "_hoved" preview (blurry in the panel's large view, 12-06)
+    assert d.images[0].endswith(".jpg") and "_hoved" not in d.images[0] and "_thumb" not in d.images[0]
     assert d.url.endswith("fahrradhose-gr-xs-1662146981/")
 
 

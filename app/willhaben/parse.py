@@ -214,10 +214,12 @@ def parse_detail(page_props: dict[str, Any]) -> AdDetail | None:
     if not ad:
         return None
     a = attrs(ad)
+    # the photos in full size (referenceImageUrl), as the ad page shows them; mainImageUrl is the "_hoved" preview of
+    # about 10 KB – blurry in the panel's large view (12-06)
     images = [
-        i.get("mainImageUrl")
+        i.get("referenceImageUrl") or re.sub(r"_(?:hoved|thumb)(\.\w+)$", r"\1", i.get("mainImageUrl"))
         for i in ((ad.get("advertImageList") or {}).get("advertImage") or [])
-        if i.get("mainImageUrl")
+        if i.get("referenceImageUrl") or i.get("mainImageUrl")
     ]
     addr = ad.get("advertAddressDetails") or {}
     seller = ad.get("sellerProfileUserData") or {}
