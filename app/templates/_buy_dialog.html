@@ -33,7 +33,7 @@
   <div class="bd-steps flex min-w-0 flex-col gap-4 px-[22px] pt-[18px] pb-5">
     <h2 class="text-[17px]">{{ _("Buy with the agent") }}</h2>
     <section class="bd-step" data-step="1"><div class="flex flex-col gap-2">
-      {{ ui.eyebrow(_("How to buy")) }}
+      {{ ui.box_title(_("How to buy")) }}
       {% for val, label, fact, tip, enabled, pre_ok in [
         ('paylivery', _("With PayLivery"), (pl_fact ~ ' · ' ~ _("Buyer protection from {pct} %", pct=fee_pct)) if d.paylivery_enabled else _("Not available"), _("You pay through willhaben and confirm the payment on your phone."), d.paylivery_enabled, pre == 'paylivery'),
         ('direct', _("Bank transfer"), _("Shipping about {amount}", amount=ship.direct|eur) if direct_ok else _("Needs your own address (Settings → Shipping)"), _("The agent negotiates the shipping. Your address goes to the seller only after he agrees."), direct_ok, pre == 'direct'),
@@ -47,7 +47,7 @@
       <label class="bd-time mt-1 flex flex-col gap-1.5"><span class="text-[12.5px] text-muted">{{ _("Preferred time") }}</span><input type="text" name="pickup_window" maxlength="200" placeholder="{{ _('e.g. Saturday morning') }}" class="input w-full bg-base-200"></label>
     </div></section>
     <section class="bd-step" data-step="2"><div class="flex flex-col gap-3 border-t border-base-300 pt-4">
-      {{ ui.eyebrow(_("Price")) }}
+      {{ ui.box_title(_("Price")) }}
       <label class="bd-wish flex flex-col gap-1.5"><span class="text-[12.5px] text-muted">{{ _("Wish price incl. shipping & fee") }} <small>({{ _("the agent offers this first") }})</small></span>
         <span class="flex items-center self-start rounded-lg border border-base-300 bg-base-200 pl-3 text-muted"><span class="bd-eur">€</span><input type="number" name="wish_price" min="1" step="0.01" value="{{ '%.2f'|format(wish_prefill) if wish_prefill else '' }}" inputmode="decimal" oninput="wbBuy.wishInput(this.form)" class="w-[120px] border-0 bg-transparent text-base font-semibold text-base-content [appearance:textfield] [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none"></span>
         <small class="bd-wish-over text-[12.5px] text-error" hidden>{{ _("The wish price is above your maximum.") }}</small></label>
@@ -72,7 +72,7 @@
       {% endif %}
     </div></section>
     <section class="bd-step" data-step="3"><div class="flex flex-col gap-3 border-t border-base-300 pt-4">
-      {{ ui.eyebrow(_("Start")) }}
+      {{ ui.box_title(_("Start")) }}
       <label class="bd-questions flex flex-col gap-1.5"><span class="text-[12.5px] text-muted">{{ _("Questions for the seller") }} <small>({{ _("optional, one per line") }})</small></span>
         <textarea name="questions" rows="3" maxlength="1500" placeholder="{{ _('e.g. Is the original box included?') }}" class="textarea w-full bg-base-200"></textarea>
         <small class="text-[12.5px] text-muted">{{ _("The agent asks them in the chat; when the seller agrees to the sale you get the answers with the notification.") }}</small></label>

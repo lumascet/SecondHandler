@@ -78,7 +78,7 @@
       {% for a in draft.alternatives or [] %}
       <form method="post" action="/drafts/{{ draft.id }}/revise" style="margin: 0"><input type="hidden" name="instruction" value="{{ a.instruction }}"><button class="chip" title="{{ a.instruction }}">{{ a.label }}</button></form>
       {% endfor %}
-      <form method="post" action="/drafts/{{ draft.id }}/discard" style="margin: 0"><button class="chip danger">{{ _("Discard") }}</button></form>
+      <form method="post" action="/drafts/{{ draft.id }}/discard" style="margin: 0"><button class="chip danger">{{ _("Discard draft") }}</button></form>
       {% if step and not step.busy %}<form method="post" action="/chats/{{ conv.id }}/paylivery/{{ step.action }}" style="margin: 0" hx-confirm="{{ _('Run only the PayLivery step on willhaben now, without sending the answer?') }}"><button class="chip">{{ _("Only PayLivery: {step}", step=step.label) }}</button></form>{% endif %}
     </div>
     {% endif %}

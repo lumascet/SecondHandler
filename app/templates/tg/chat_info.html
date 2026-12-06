@@ -10,7 +10,7 @@
 <div class="wrap">
   <div class="sh">{{ _("Actions") }}</div>
   <div class="sec">
-    <form method="post" action="/chats/{{ conv.id }}/refresh" style="margin: 0"><button class="cell"><span class="body"><span>{{ _("Reload") }}</span>{{ ui.icon('refresh', 15, 2) }}</span></button></form>
+    <form method="post" action="/chats/{{ conv.id }}/refresh" style="margin: 0"><button class="cell"><span class="body"><span>{{ _("Sync") }}</span>{{ ui.icon('refresh', 15, 2) }}</span></button></form>
     {% set done = conv.id in finished %}
     <form method="post" action="/chats/{{ conv.id }}/finished" style="margin: 0"><input type="hidden" name="finished" value="{{ '0' if done else '1' }}"><button class="cell"><span class="body"><span>{{ _("Open again") if done else _("Mark as finished") }}</span>{{ ui.icon('check', 15, 2) }}</span></button></form>
     <form method="post" action="/chats/{{ conv.id }}/unread" style="margin: 0"><button class="cell"><span class="body"><span>{{ _("Mark as unread") }}</span></span></button></form>

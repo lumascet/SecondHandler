@@ -95,7 +95,7 @@
           {% if d.status == 'error' and not d.refining %}<button type="button" class="btn btn-sm" hx-post="/new-ad/batch/{{ b.id }}/drafts" hx-include="#bt" hx-vals='{"act": "retry:{{ d.id }}"}' hx-swap="none" hx-disabled-elt="this"><span class="loading loading-spinner loading-xs hidden busy:inline-block"></span>{{ _("Try again") }}</button>{% endif %}
           {% if d.status == 'published' and d.wh_ad_id %}<a href="/myads?ad={{ d.wh_ad_id }}" class="btn btn-sm">{{ _("My ad") }}</a><a href="/sold/{{ d.wh_ad_id }}?kind=sold" class="btn btn-sm">{{ _("Mark sold…") }}</a>{% endif %}
           {% if d.status == 'discarded' %}<button type="button" class="btn btn-sm" hx-post="/new-ad/batch/{{ b.id }}/drafts" hx-include="#bt" hx-vals='{"act": "restore:{{ d.id }}"}' hx-swap="none">{{ _("Restore") }}</button>
-          {% elif d.status in ('draft', 'error') and not d.publishing %}<button type="button" class="btn btn-ghost btn-sm ml-auto" hx-post="/new-ad/batch/{{ b.id }}/drafts" hx-include="#bt" hx-vals='{"act": "discard:{{ d.id }}"}' hx-swap="none">{{ _("Discard") }}</button>{% endif %}
+          {% elif d.status in ('draft', 'error') and not d.publishing %}<button type="button" class="btn btn-ghost btn-sm ml-auto" hx-post="/new-ad/batch/{{ b.id }}/drafts" hx-include="#bt" hx-vals='{"act": "discard:{{ d.id }}"}' hx-swap="none">{{ _("Discard draft") }}</button>{% endif %}
         </div>
       </div>
     </div>

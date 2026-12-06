@@ -22,7 +22,7 @@
   <label class="flex cursor-pointer items-center gap-1.5 text-[13px]"><input type="checkbox" name="errors" value="1" class="checkbox checkbox-sm" onchange="this.form.submit()" {% if filters.errors %}checked{% endif %}>{{ _("Errors only") }}</label>
   <input type="search" name="q" value="{{ filters.q }}" placeholder="{{ _('Search titles and errors') }}" aria-label="{{ _('Search') }}" class="input input-sm w-56 max-w-full bg-base-100">
 </form>
-{% if site_tabs %}<div class="mb-3 flex flex-wrap items-center gap-2"><span class="text-[12.5px] text-muted">{{ _("Site") }}</span>{{ ui.seg(site_tabs) }}</div>{% endif %}
+{% if site_tabs %}<div class="mb-3 flex flex-wrap items-center gap-2"><span class="text-[12.5px] text-muted">{{ _("Platform") }}</span>{{ ui.seg(site_tabs) }}</div>{% endif %}
 {% if chips %}
 <div class="mb-3 flex flex-wrap items-center gap-2">
   <span class="text-[12.5px] text-muted">{{ _("Only:") }}</span>

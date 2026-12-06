@@ -277,7 +277,7 @@
                      '/settings/platform/' ~ x.id ~ '/budget', 'budget', x.budget, _("Its own budget; empty follows willhaben's. Requests to this site wait for the next hour when it is used up."), '/stats/requests?platform=' ~ x.id) }}
     </div>
     {% endfor %}
-    {% if others %}<a class="link link-primary self-end text-[12.5px] no-underline" href="/stats/requests?platform=all">{{ _("All sites") }} →</a>{% endif %}
+    {% if others %}<a class="link link-primary self-end text-[12.5px] no-underline" href="/stats/requests?platform=all">{{ _("All platforms") }} →</a>{% endif %}
   </div>
 </div>
 

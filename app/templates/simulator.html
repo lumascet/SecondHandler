@@ -93,7 +93,7 @@
         <div class="flex flex-wrap gap-1.5">
           {% if p.target != 'sim_partner_system' %}<button class="btn btn-sm" formaction="/simulator-proposal/{{ p.id }}/try">{{ ui.icon('play', 13) }}{{ _("Test with scenarios") }}</button>{% endif %}
           <button class="btn btn-primary btn-sm" formaction="/simulator-proposal/{{ p.id }}/apply" onclick="return confirm({{ _('Apply this change to the real rules?')|tojson|forceescape }})">{{ ui.icon('check', 13) }}{{ _("Apply") }}</button>
-          <button class="btn btn-ghost btn-sm" formaction="/simulator-proposal/{{ p.id }}/discard">{{ _("Discard") }}</button>
+          <button class="btn btn-ghost btn-sm" formaction="/simulator-proposal/{{ p.id }}/discard">{{ _("Discard proposal") }}</button>
         </div>
       </form>
     </div>

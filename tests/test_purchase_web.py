@@ -591,7 +591,7 @@ def test_dialog_shows_the_three_parts_on_one_screen(client, monkeypatch):  # noq
     # the three parts in order on one screen, no step chips, no Next/Back; the summary sits right above Start
     assert re.findall(r'<section class="bd-step[^"]*" data-step="(\d)"[^>]*>', frag) == ["1", "2", "3"]
     assert "bd-chip" not in frag and "bd-next" not in frag and "bd-back" not in frag and "hidden" not in re.search(r'<section class="bd-step[^"]*" data-step="2"[^>]*>', frag).group(0)
-    assert [m for m in re.findall(r'uppercase ">([^<]+)</div>', frag)] == ["How to buy", "Price", "Start"]
+    assert [m for m in re.findall(r'<h3 class="text-\[14px\] font-semibold ">([^<]+)</h3>', frag)] == ["How to buy", "Price", "Start"]
     assert frag.index('class="bd-summary') < frag.index('class="bd-error') < frag.index('class="btn btn-primary ml-auto bd-start"')
     # sent through htmx: a refusal lands in .bd-error, the confirmation takes the form's place
     assert 'class="bd-form" hx-post="/purchases" hx-target="this" hx-swap="outerHTML"' in frag

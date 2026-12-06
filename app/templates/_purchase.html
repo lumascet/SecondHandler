@@ -10,7 +10,7 @@
 {% set swap = 'hx-target="#purchase" hx-select="#purchase" hx-swap="outerHTML" hx-select-oob="#flash"' %}
 <section class="@container overflow-hidden rounded-box border border-base-300 bg-base-100" id="purchase"{% if pc.pending %} data-pending-key="purchase:{{ pc.id }}"{% endif %}>
   <div class="flex flex-col gap-2 border-b border-base-300 px-3.5 @md:px-5 py-3.5">
-    <div class="flex flex-wrap items-center justify-between gap-2"><div class="text-xs font-semibold tracking-wide text-muted uppercase">{{ _("Purchase order") }} · {{ pc.mode_label }}</div>{{ ui.pill(pc.status_label, tone) }}</div>
+    <div class="flex flex-wrap items-center justify-between gap-2"><div class="text-[14px] font-semibold">{{ _("Purchase order") }} · {{ pc.mode_label }}</div>{{ ui.pill(pc.status_label, tone) }}</div>
     <p class="text-[15px] leading-normal">{{ pc.next }}</p>
     {% if pc.pending %}<div>{{ ui.pending('purchase:' ~ pc.id, _("Contacting the seller…"), _("Queued: the first message to the seller")) }}</div>{% endif %}
     {% if pc.note %}<p class="text-[12.5px] text-muted">{{ pc.note }}</p>{% endif %}
@@ -40,20 +40,20 @@
     {% endif %}
   </div>
   <div class="grid grid-cols-1 gap-4 border-b border-base-300 px-3.5 @md:px-5 py-4 @md:grid-cols-3">
-    <div><div class="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">{{ _("Asking") }}</div><div class="text-base tabular-nums">{{ pc.asking|eur if pc.asking else '–' }}</div></div>
-    <div><div class="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">{{ _("Your maximum") }}</div><div class="text-base tabular-nums">{{ pc.max_price|eur if pc.max_price else '–' }}</div><div class="text-[12.5px] text-muted">{{ _("incl. shipping & fee") }}{% if pc.get('pct_below') is not none %} · −{{ pc.get('pct_below') }} %{% endif %}{% if pc.wish_price %} · {{ _("Wish price {price}", price=pc.wish_price|eur) }}{% elif pc.target %} · {{ _("First offer {price}", price=pc.target|eur) }}{% endif %}</div></div>
-    <div><div class="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">{{ _("Agreed") }}</div><div class="text-base tabular-nums {{ 'text-success' if pc.agreed else 'text-muted' }}">{{ pc.agreed|eur if pc.agreed else '—' }}</div>
+    <div><div class="mb-1 text-[12.5px] text-muted">{{ _("Asking") }}</div><div class="text-base tabular-nums">{{ pc.asking|eur if pc.asking else '–' }}</div></div>
+    <div><div class="mb-1 text-[12.5px] text-muted">{{ _("Your maximum") }}</div><div class="text-base tabular-nums">{{ pc.max_price|eur if pc.max_price else '–' }}</div><div class="text-[12.5px] text-muted">{{ _("incl. shipping & fee") }}{% if pc.get('pct_below') is not none %} · −{{ pc.get('pct_below') }} %{% endif %}{% if pc.wish_price %} · {{ _("Wish price {price}", price=pc.wish_price|eur) }}{% elif pc.target %} · {{ _("First offer {price}", price=pc.target|eur) }}{% endif %}</div></div>
+    <div><div class="mb-1 text-[12.5px] text-muted">{{ _("Agreed") }}</div><div class="text-base tabular-nums {{ 'text-success' if pc.agreed else 'text-muted' }}">{{ pc.agreed|eur if pc.agreed else '—' }}</div>
       {% set item = pc.agreed or pc.asking %}{% set ship = pc.get('shipping_cost') %}{% if item is not none and ship is not none and pc.mode != 'pickup' %}{% set fee = pc.get('fee') or 0 %}{% set total = pc.get('total') if pc.get('total') is not none else (pc.get('agreed_total') if pc.get('agreed_total') is not none else item + ship + fee) %}
       <div class="text-[12.5px] text-muted">{{ item|eur }} + {{ ship|eur }}{% if fee %} + {{ fee|eur }}{% endif %} = <strong class="text-base-content">{{ total|eur }}</strong></div>{% endif %}</div>
   </div>
   {% set mk = pc.get('market') %}
   {% if mk or pc.median %}<div class="border-b border-base-300 px-3.5 @md:px-5 py-2.5 text-[12.5px] text-muted">{% if mk %}{{ _("Comparable ads ({n})", n=mk.get('count') or 0) }}: {% if mk.get('min') is not none %}{{ _("cheapest {price}", price=mk.get('min')|eur) }}{% endif %}{% if mk.get('p25') is not none %} · {{ _("lower quartile {price}", price=mk.get('p25')|eur) }}{% endif %}{% if mk.get('median') is not none %} · {{ _("median {price}", price=mk.get('median')|eur) }}{% endif %}{% else %}{{ _("Comparable median {price}", price=pc.median|eur) }}{% endif %}</div>{% endif %}
   {% if pc.get('questions') %}
-  <div class="flex flex-col gap-2 border-b border-base-300 px-3.5 @md:px-5 py-3.5"><div class="text-xs font-semibold tracking-wide text-muted uppercase">{{ _("Your questions") }}</div>
+  <div class="flex flex-col gap-2 border-b border-base-300 px-3.5 @md:px-5 py-3.5"><div class="text-[14px] font-semibold">{{ _("Your questions") }}</div>
     {% for q in pc.questions %}<div class="text-[13px]"><div class="font-semibold">{{ q.question }}</div><div class="{{ '' if q.answer else 'text-muted' }}">{{ q.answer or _("(no answer yet)") }}</div></div>{% endfor %}</div>
   {% endif %}
   {% if pc.log %}
-  <div class="flex flex-col gap-2 px-3.5 pt-3.5 pb-4 @md:gap-1.5 @md:px-5"><div class="mb-1 text-xs font-semibold tracking-wide text-muted uppercase">{{ _("History") }}</div>
+  <div class="flex flex-col gap-2 px-3.5 pt-3.5 pb-4 @md:gap-1.5 @md:px-5"><div class="mb-1 text-[12.5px] text-muted">{{ _("History") }}</div>
     {% for h in pc.log %}<div class="grid grid-cols-1 gap-0.5 text-[13px] @md:grid-cols-[minmax(90px,120px)_minmax(0,1fr)] @md:gap-3"><span class="text-[12.5px] text-muted tabular-nums">{{ (h.at or '')[:16]|replace('T', ' ') }}</span><span class="min-w-0 break-words">{{ h.text }}</span></div>{% endfor %}</div>
   {% endif %}
 </section>

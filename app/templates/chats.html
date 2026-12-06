@@ -25,7 +25,7 @@
     <div class="mb-2.5 flex items-center justify-between gap-2">
       <h1 class="text-xl">{{ _("Chats") }}</h1>
       <div class="flex shrink-0 gap-1.5">
-        <a href="/simulator" class="btn btn-sm" title="{{ _('Test the automatic answers') }}">{{ ui.icon('bot', 14) }}<span class="max-sm:sr-only">{{ _("Simulator") }}</span></a>
+        <a href="/simulator" class="btn btn-sm" title="{{ _('Test the automatic answers') }}">{{ ui.icon('bot', 14) }}<span>{{ _("Simulator") }}</span></a>
         <button type="button" class="btn btn-sm" id="chat-select" @click="mode(!selecting)">{{ _("Select") }}</button>
         {# background job (lane chat): the list updates itself as conversations come in #}
         <form method="post" action="/chats/sync" x-data="{ busy: false }" @submit="busy = true"
@@ -52,7 +52,7 @@
     <div id="chat-filters" hx-boost="true" hx-target="#chat-list-items" hx-select="#chat-list-items" hx-swap="outerHTML" hx-select-oob="#chat-filters" hx-push-url="true">
     {% if (multi_site and wh_on) or site_filter %}{# which site's chats: all, willhaben's, Vinted's, Kleinanzeigen's #}
     <div class="mb-2" data-chat-site>{{ ui.seg([
-         (chats_url(site=none), _("All sites"), none, not site_filter),
+         (chats_url(site=none), _("All platforms"), none, not site_filter),
          (chats_url(site='willhaben'), 'willhaben', none, site_filter == 'willhaben')]
          + ([(chats_url(site='vinted'), 'Vinted', none, site_filter == 'vinted')] if has_vinted else [])
          + ([(chats_url(site='kleinanzeigen'), 'Kleinanzeigen', none, site_filter == 'kleinanzeigen')] if ka_on else []),

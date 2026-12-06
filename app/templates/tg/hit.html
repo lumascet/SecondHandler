@@ -4,7 +4,7 @@
 {% block page %}
 {% set pz = price_zone_config() %}{% set home = home_point() %}{% set km = hit_km(h, home) %}
 {% set saved = h.state == 'saved' %}
-<main data-back="/tg/hits" data-main="{{ _('Remove from saved') if saved else _('Save') }}" data-main-form="tg-save">
+<main data-back="/tg/hits" data-main="{{ _('Remove from saved') if saved else _('Save for later') }}" data-main-form="tg-save">
 {{ m.head(_("Hit"), '/tg/hits') }}
 {# the photos: swipe sideways #}
 <div style="position: relative">
@@ -113,7 +113,7 @@
 
   <form method="post" action="/tg/hits/{{ h.id }}/state" id="tg-save" style="margin-top: 16px">
     <input type="hidden" name="state" value="{{ 'seen' if saved else 'saved' }}">
-    <button class="mainbtn tg-hide">{{ _("Remove from saved") if saved else _("Save") }}</button>
+    <button class="mainbtn tg-hide">{{ _("Remove from saved") if saved else _("Save for later") }}</button>
   </form>
 </div>
 </main>

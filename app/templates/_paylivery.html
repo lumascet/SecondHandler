@@ -6,7 +6,7 @@
 {% set swap = 'hx-target="#paylivery" hx-select="#paylivery" hx-swap="outerHTML" hx-select-oob="#flash"' %}
 <section class="flex min-w-0 flex-col gap-2.5 rounded-box border border-base-300 bg-base-100 px-3.5 py-3" id="paylivery"{% if pl.busy %} hx-get="/chats/{{ conv.id }}" hx-trigger="every 2s" hx-select="#paylivery" hx-target="this" hx-swap="outerHTML" aria-busy="true"{% endif %}>
   <div class="flex flex-wrap items-center justify-between gap-2">
-    <h3 class="text-xs font-semibold tracking-wide text-muted uppercase">PayLivery <span class="font-normal tracking-normal normal-case">· {{ _("I am selling") if pl.role == 'seller' else _("I am buying") }}</span></h3>
+    <h3 class="text-[14px] font-semibold">PayLivery <span class="font-normal tracking-normal normal-case">· {{ _("I am selling") if pl.role == 'seller' else _("I am buying") }}</span></h3>
     {{ ui.pill(pl.stage_label, 'ok' if pl.stage in ('paid_out', 'received') else 'warn' if pl.actions else '') }}
   </div>
   {% if pl.busy %}<div class="flex items-center gap-2 text-[13px] text-primary" role="status"><span class="loading loading-spinner loading-sm"></span>{{ _("working in the browser…") }} {{ pl.busy_label }}</div>{% endif %}

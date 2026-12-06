@@ -162,6 +162,8 @@
   }
   :where(.btn-ghost:not(:hover)) { color: var(--wh-muted); }
   :where(.btn-ghost:hover) { --btn-bg: var(--wh-hover); --btn-border: transparent; }
+  /* design rule 3 (12-06): no tiny buttons – a .btn-xs is as large as a .btn-sm, the size of buttons in rows and cards */
+  .btn-xs { --fontsize: .75rem; --btn-p: .75rem; --size: calc(var(--size-field, .25rem) * 8); }
 }
 
 @layer components {

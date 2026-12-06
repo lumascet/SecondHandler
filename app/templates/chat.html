@@ -7,9 +7,10 @@
 {% set ad = conv.ad_context or {} %}
 {% set selling = conv.role == 'seller' %}
 <div class="flex min-w-0 flex-1 basis-full flex-col max-md:min-h-[calc(100dvh-60px-env(safe-area-inset-bottom))] xl:h-screen">
-  <div class="sticky top-0 z-[2] flex items-center gap-2.5 border-b border-base-300 bg-base-100 px-4 py-3 md:px-5 md:py-3.5">
+  {# the name never shrinks to a letter: with too little room the buttons wrap onto a line of their own (12-06) #}
+  <div class="sticky top-0 z-[2] flex flex-wrap items-center gap-x-2.5 gap-y-2 border-b border-base-300 bg-base-100 px-4 py-3 md:px-5 md:py-3.5">
     <a href="/chats" class="btn btn-ghost btn-sm btn-square -ml-2 md:hidden" aria-label="{{ _('Chats') }}">{{ ui.icon('back', 18) }}</a>
-    <div class="min-w-0 flex-1">
+    <div class="min-w-[min(14rem,calc(100%-3rem))] flex-1">
       {# the other person's online state, as their site shows it: "online", else when they were last online #}
       {% set pr = presence_of(conv) %}
       <div class="flex min-w-0 items-center gap-2"><span class="truncate text-base font-semibold">{{ conv.partner_name or _('unknown') }}</span>{% if conv.hidden_at %} {{ ui.pill(_("hidden"), '', dot=false) }}{% endif %}
@@ -24,13 +25,13 @@
           {%- for f in tr.flags %}{{ ui.pill(f.label, 'bad' if f.severity == 'high' else 'warn', true, 'shrink-0', _('Their account on the site – a young account or one without ratings is worth a second look')) }}{% endfor %}</span></div>
       <div class="flex min-w-0 items-center gap-1.5 text-[13px] text-muted">{% if multi_site or conv.platform in ('vinted', 'kleinanzeigen') %}{{ ui.site_mark(conv.platform or 'willhaben', 16) }}{% endif %}{% if conv.role %}{{ ui.tag(_("Selling") if selling else _("Buying"), not selling) }}{% endif %}{% if conv.ad_id %}<a href="#" data-ad="{{ ad_ref(conv.platform or 'willhaben', conv.ad_id) }}" class="truncate text-muted no-underline hover:text-base-content hover:underline" title="{{ _('Open the ad details') }}">{{ conv.ad_title or conv.ad_id }}</a>{% else %}<span class="truncate">{{ conv.ad_title or '' }}</span>{% endif %}</div>
     </div>
-    <div class="flex shrink-0 items-center gap-1.5">
+    <div class="flex flex-wrap items-center gap-1.5">
       {% if conv.ad_id %}<a href="#" data-ad="{{ ad_ref(conv.platform or 'willhaben', conv.ad_id) }}" class="btn btn-sm btn-primary max-sm:px-2" title="{{ _('Open the ad details') }}">{{ ui.icon('info', 14) }}<span class="max-sm:sr-only">{{ _("Details") }}</span></a>{% endif %}
       <form method="post" action="/chats/{{ conv.id }}/refresh" hx-post="/chats/{{ conv.id }}/refresh" hx-swap="none"
             x-data="reloadBtn({{ ('chatreload:' ~ conv.id)|tojson|forceescape }})" @htmx:after-request="start()">
-        <button class="btn btn-sm max-sm:px-2" :disabled="busy" :title="busy ? {{ _('Reloading…')|tojson|forceescape }} : {{ _('Reload')|tojson|forceescape }}">
+        <button class="btn btn-sm max-sm:px-2" :disabled="busy" :title="busy ? {{ _('Reloading…')|tojson|forceescape }} : {{ _('Sync')|tojson|forceescape }}">
           <span x-show="busy" x-cloak class="loading loading-spinner loading-xs"></span><span x-show="!busy">{{ ui.icon('refresh', 14) }}</span>
-          <span class="max-sm:sr-only">{{ _("Reload") }}</span></button></form>
+          <span>{{ _("Sync") }}</span></button></form>
       {% if conv.platform == 'vinted' %}<a href="https://www.vinted.at/inbox/{{ conv.id }}" target="_blank" rel="noopener" class="btn btn-sm">Vinted{{ ui.icon('external', 14) }}</a>
       {% elif conv.platform == 'kleinanzeigen' %}<a href="https://www.kleinanzeigen.de/m-nachrichten.html" target="_blank" rel="noopener" class="btn btn-sm">Kleinanzeigen{{ ui.icon('external', 14) }}</a>
       {% else %}<a href="https://www.willhaben.at/iad/myprofile/chat" target="_blank" rel="noopener" class="btn btn-sm">willhaben{{ ui.icon('external', 14) }}</a>{% endif %}
@@ -145,7 +146,7 @@
       {% endif %}
       <div class="flex flex-wrap items-center gap-1" data-draft-actions>
         <button type="button" class="btn btn-ghost btn-sm max-sm:px-2" title="{{ _('Copy') }}" onclick="navigator.clipboard.writeText(document.getElementById('t{{ d.id }}').value)">{{ ui.icon('copy', 15) }}<span class="max-sm:sr-only">{{ _("Copy") }}</span></button>
-        <button class="btn btn-ghost btn-sm hover:bg-bad-soft hover:text-error max-sm:px-2" title="{{ _('Discard') }}" formaction="/drafts/{{ d.id }}/discard" hx-post="/drafts/{{ d.id }}/discard">{{ ui.icon('trash', 15) }}<span class="max-sm:sr-only">{{ _("Discard") }}</span></button>
+        <button class="btn btn-ghost btn-sm hover:bg-bad-soft hover:text-error max-sm:px-2" title="{{ _('Discard draft') }}" formaction="/drafts/{{ d.id }}/discard" hx-post="/drafts/{{ d.id }}/discard">{{ ui.icon('trash', 15) }}<span class="max-sm:sr-only">{{ _("Discard") }}</span></button>
         <span class="flex-1"></span>
         {% if step %}<button class="btn" formaction="/chats/{{ conv.id }}/paylivery/{{ step.action }}" formnovalidate hx-post="/chats/{{ conv.id }}/paylivery/{{ step.action }}" hx-confirm="{{ _('Run only the PayLivery step on willhaben now, without sending the answer?') }}" data-paylivery-only>{{ _("Only PayLivery: {step}", step=step.label) }}</button>{% endif %}
         <button class="btn btn-primary px-5" hx-post="/drafts/{{ d.id }}/send" title="{{ _('Goes out right away together with the PayLivery step – neither can be taken back.') if step else _('Goes out in a few seconds – until then you can take it back here.') }}">{{ ui.icon('send', 16) }}{{ _("Send + PayLivery") if step else _("Send") }}</button>
@@ -218,7 +219,7 @@
   {% if selling and conv.ad_id and sale_panel %}
   {# one click sells or reserves here and on willhaben (_sale_actions.html); the panel swaps itself in #}
   <section class="flex min-w-0 flex-col gap-2.5 rounded-box border border-base-300 bg-base-100 px-3.5 py-3" id="sale">
-    <h3 class="text-xs font-semibold tracking-wide text-muted uppercase">{{ _("This buyer") }}</h3>
+    <h3 class="text-[14px] font-semibold">{{ _("This buyer") }}</h3>
     {# an ad with several pieces, not sold out: what this person bought and what is left #}
     {% if sale and sale.quantity is not none and sale.kind != 'sold' %}<div class="flex min-w-0 flex-wrap items-center gap-2">{% if sale.pieces %}{{ ui.pill(_("{n} piece sold to this person", n=sale.pieces) if sale.pieces == 1 else _("{n} pieces sold to this person", n=sale.pieces), 'ok') }}{% endif %}<small class="text-muted tabular-nums">{{ _("{left} of {total} still available", left=sale.remaining, total=sale.quantity) }}</small></div>{% endif %}
     {% if sale and sale.kind == 'sold' and not sale.is_buyer %}<small class="text-[12px] text-muted">{{ _("No automatic answers in this chat any more.") }}</small>{% endif %}
@@ -232,7 +233,7 @@
   {% if gcal_on %}
   <section class="flex min-w-0 flex-col gap-2.5 rounded-box border border-base-300 bg-base-100 px-3.5 py-3" id="meetup"
            hx-boost="true" hx-target="#meetup" hx-select="#meetup" hx-swap="outerHTML" hx-select-oob="#flash" hx-push-url="false">
-    <h3 class="text-xs font-semibold tracking-wide text-muted uppercase">{{ _("Calendar") }}</h3>
+    <h3 class="text-[14px] font-semibold">{{ _("Calendar") }}</h3>
     {% if meetup and meetup.event_id %}
       <div class="break-words text-[13px]"><strong>{{ _("In your calendar") }}</strong> · {{ meetup.start.replace('T', ' ') }}{% if meetup.location %} · {{ meetup.location }}{% endif %} {% if meetup.event_link %}<a class="link link-primary" href="{{ meetup.event_link }}" target="_blank" rel="noopener">{{ _("Open") }}{{ ui.icon('external', 13) }}</a>{% endif %}</div>
       <form method="post" action="/chats/{{ conv.id }}/calendar/forget"><button class="btn btn-sm">{{ _("New appointment") }}</button></form>

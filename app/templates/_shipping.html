@@ -11,7 +11,7 @@
 {% set swap = 'hx-target="#shipping" hx-select="#shipping" hx-swap="outerHTML" hx-select-oob="#flash"' %}
 <section class="flex min-w-0 flex-col gap-2.5 rounded-box border border-base-300 bg-base-100 px-3.5 py-3" id="shipping"{% if ship_detecting %} data-pending-key="shipping:{{ conv.id }}"{% endif %}>
   <div class="flex flex-wrap items-center justify-between gap-2">
-    <h3 class="text-xs font-semibold tracking-wide text-muted uppercase">{{ _("Shipping") }}</h3>
+    <h3 class="text-[14px] font-semibold">{{ _("Shipping") }}</h3>
     {% if shipment %}{% set stt = st.get(shipment.status, ('', shipment.status)) %}{{ ui.pill(stt[1], stt[0]) }}{% endif %}
   </div>
   {% if not ship_sender_ok %}<div class="text-[12.5px] text-warning">{{ _("Your sender address is missing:") }} <a href="/settings/shipping" class="font-semibold text-warning underline">{{ _("Settings → Shipping") }}</a></div>{% endif %}

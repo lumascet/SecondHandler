@@ -3,7 +3,7 @@
    same page fills the price change in the head, PayLivery in "Shipping & payment" and the photo count in "Photos"
    (out of band, below). d: the public ad page (anonymous, cached briefly). #}
 {% import "_ui.html" as ui %}
-<div class="flex items-center justify-between gap-2">{{ ui.eyebrow(_("As buyers see it")) }}<small class="text-[12px] text-muted">{{ _("view only") }}</small></div>
+<div class="flex items-center justify-between gap-2">{{ ui.box_title(_("As buyers see it")) }}<small class="text-[12px] text-muted">{{ _("view only") }}</small></div>
 {% if error %}<p class="m-0 text-[13px] text-error">{{ error }}</p>
 {% elif not d %}<p class="m-0 text-[13px] text-muted">{{ _("willhaben shows no text for this ad (offline or under review).") }}</p>
 {% else %}

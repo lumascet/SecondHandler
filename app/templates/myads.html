@@ -46,8 +46,8 @@
         {# runs as a background job: the jobs indicator shows it, the list refreshes itself when it is done #}
         <form method="post" action="/myads/check" x-data="{ busy: false }" @submit="busy = true"
               hx-post="/myads/check" hx-swap="none" @htmx:after-request="busy = false; $store.jobs.poll()">
-          <button class="btn btn-sm max-sm:btn-square" title="{{ _('Update from willhaben') }}" :disabled="busy">
-            <span x-show="busy" x-cloak class="loading loading-spinner loading-xs"></span><span x-show="!busy">{{ ui.icon('refresh', 14) }}</span><span class="max-sm:hidden">{{ _("Update") }}</span></button>
+          <button class="btn btn-sm" title="{{ _('Update from willhaben') }}" :disabled="busy">
+            <span x-show="busy" x-cloak class="loading loading-spinner loading-xs"></span><span x-show="!busy">{{ ui.icon('refresh', 14) }}</span><span>{{ _("Sync") }}</span></button>
         </form>
       </div>
     </div>
@@ -173,7 +173,7 @@
      to take (publish a draft, list it where it is not yet). Editing ("Edit") and the sync reach both sites by
      themselves, so neither "edit there" nor "sync now" (10-28). #}
   <div class="flex flex-col gap-1.5 rounded-box border border-base-300 bg-base-100 px-4 py-3" data-listings>
-    {{ ui.eyebrow(_("Where it is online"), 'mb-0.5') }}
+    {{ ui.box_title(_("Where it is online"), 'mb-0.5') }}
     {# two columns per line: the site, then its steps; steps that wrap line up under the steps, not under the
        site's name (360 px phones, 10-28) #}
     <div class="grid grid-cols-[112px_minmax(0,1fr)] items-start gap-x-2 text-[13px]" data-listing="willhaben">
@@ -277,12 +277,12 @@
   <section class="rounded-box border border-base-300 bg-base-100" data-settings="term">
     <h3 class="px-5 pt-4 pb-3 text-[14px] font-semibold">{{ _("Term & pieces") }}</h3>
     <div class="grid grid-cols-1 gap-4 border-b border-base-300 px-5 pb-4 sm:grid-cols-2">
-      <div>{{ ui.eyebrow(_("Expires"), 'mb-1') }}<div class="text-base tabular-nums">{{ a.end_date|local('%d.%m.%Y %H:%M') }}</div><div class="text-[13px] text-muted">{{ a.end_date|ago }}</div></div>
+      <div>{{ ui.label(_("Expires"), 'mb-1') }}<div class="text-base tabular-nums">{{ a.end_date|local('%d.%m.%Y %H:%M') }}</div><div class="text-[13px] text-muted">{{ a.end_date|ago }}</div></div>
       <form method="post" action="/myads/{{ a.ad_id }}/auto-renew" x-data="autosave" class="flex items-start justify-between gap-3"
             @autosaved="$event.detail.ok && refreshInPlace([document.getElementById('row-{{ a.ad_id }}')])">
         <div class="contents" x-data="{ on: {{ 'true' if a.auto_renew else 'false' }} }">
         <input type="hidden" name="on" value="{{ '1' if a.auto_renew else '0' }}" x-ref="on">
-        <div>{{ ui.eyebrow(_("Auto-renew"), 'mb-1') }}
+        <div>{{ ui.label(_("Auto-renew"), 'mb-1') }}
           <div class="text-base" x-text="on ? {{ _('On — renews automatically')|tojson|forceescape }} : {{ _('Off')|tojson|forceescape }}">{{ _("On — renews automatically") if a.auto_renew else _("Off") }}</div>
           <div class="text-[13px] text-muted">{{ _("When the ad expires, the app puts it online again (free ad, nothing is ever paid).") }}</div></div>
         <input type="checkbox" class="toggle toggle-primary mt-[22px]" {% if a.auto_renew %}checked{% endif %} @change="on = $event.target.checked; $refs.on.value = on ? '1' : '0'" aria-label="{{ _('Auto-renew') }}">
@@ -293,7 +293,7 @@
        changes the stock line here and in the list (and may sell the ad out or open it again) #}
     <form method="post" action="/myads/{{ a.ad_id }}/quantity" x-data="autosave"
           @autosaved="$event.detail.ok && refreshInPlace([document.getElementById('myads-detail'), document.getElementById('myads-rows')])" class="grid grid-cols-1 items-start gap-3 px-5 py-4 sm:grid-cols-[1fr_180px]">
-      <div>{{ ui.eyebrow(_("Pieces"), 'mb-1') }}
+      <div>{{ ui.label(_("Pieces"), 'mb-1') }}
         <div class="text-base">{{ stock_text(a) or _("One item") }}</div>
         <div class="text-[13px] text-muted">{{ _("Several identical pieces in this ad: the price is per piece, the ad stays online until the last one is sold.") }}</div></div>
       <label class="flex flex-col gap-1.5"><span class="text-[12.5px] text-muted">{{ _("Number of pieces") }}</span>
@@ -334,7 +334,7 @@
   {# the ad's text as willhaben shows it (its public page, cached briefly), loaded once the panel is open #}
   <section class="flex flex-col gap-2 rounded-box border border-base-300 bg-base-100 px-5 py-4" id="myad-description"
            hx-get="/myads/{{ a.ad_id }}/description" hx-trigger="load" hx-swap="innerHTML">
-    {{ ui.eyebrow(_("As buyers see it")) }}
+    {{ ui.box_title(_("As buyers see it")) }}
     <div class="flex flex-col gap-3" role="status" aria-label="{{ _('Loading the ad from willhaben …') }}">
       <div class="flex items-center gap-2.5">{{ ui.skel('h-6 w-24', 'rounded-lg') }}{{ ui.skel('h-5 w-20') }}</div>
       {{ ui.skel('aspect-[4/3] max-h-[50vh] w-full', 'rounded-[10px]') }}

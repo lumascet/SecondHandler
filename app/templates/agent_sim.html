@@ -172,7 +172,7 @@
 {% endfor %}</pre>{% else %}<p class="text-[13px] text-muted">{{ _("No change proposed – the brief fits the tests.") }}</p>{% endif %}
         <div class="flex flex-wrap gap-1.5">
           {% if brief_diff %}<form method="post" action="/agent-sim/{{ sim.id }}/proposal/apply"><button class="btn btn-primary btn-sm" data-apply-brief>{{ _("Use this brief for the agent") }}</button></form>{% endif %}
-          <form method="post" action="/agent-sim/{{ sim.id }}/proposal/discard"><button class="btn btn-ghost btn-sm">{{ _("Discard") }}</button></form>
+          <form method="post" action="/agent-sim/{{ sim.id }}/proposal/discard"><button class="btn btn-ghost btn-sm">{{ _("Discard proposal") }}</button></form>
         </div>
       {% else %}
         {% if p %}<p class="text-[12.5px] text-muted">{{ _("Proposal applied") if p.status == 'applied' else _("Proposal discarded") }}</p>{% endif %}

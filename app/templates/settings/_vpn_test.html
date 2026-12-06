@@ -120,7 +120,7 @@
   <div id="vpn-test-body" class="flex flex-col gap-2 border-t border-base-300 pt-3"
     {%- if vt.live %} hx-get="/settings/vpn/test" hx-trigger="every 3s" hx-select="#vpn-test-body" hx-swap="outerHTML" hx-select-oob="#vpn-test-progress:innerHTML,#vpn-test-clock:innerHTML,#vpn-live:innerHTML"{% endif %}>
     <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-      {{ ui.eyebrow(_("This test") if vt.live and vt.profile else _("This search") if vt.live else _("Last test") if vt.profile else _("Last search")) }}
+      {{ ui.box_title(_("This test") if vt.live and vt.profile else _("This search") if vt.live else _("Last test") if vt.profile else _("Last search")) }}
       <small class="text-[12px] text-muted">{{ _("Reason: {what}", what=vt.trigger) }}{% if not vt.live and vt.finished_at %} · <span class="whitespace-nowrap">{{ vt.finished_at|ago }}</span>{% endif %}</small>
     </div>
     {% if vt.live and not vt.profile %}

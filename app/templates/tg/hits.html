@@ -31,7 +31,7 @@
       <option value="">{{ _("All agents") }}</option>
       {% for a in agents.values() %}<option value="{{ a.id }}"{% if agent_id == a.id %} selected{% endif %}>{{ a.name }}</option>{% endfor %}</select>
     {% if sites|length > 1 %}<select class="field" name="platform" aria-label="{{ _('Site') }}" onchange="this.form.requestSubmit()" style="padding: 8px 10px; font-size: 15px">
-      <option value="">{{ _("All sites") }}</option>
+      <option value="">{{ _("All platforms") }}</option>
       {% for p in sites %}<option value="{{ p }}"{% if platform == p %} selected{% endif %}>{{ platform_name(p) }}</option>{% endfor %}</select>{% endif %}
   </form>
   {# the dashboard's sort and its shipping and price filters #}
@@ -74,7 +74,7 @@
   <div id="tg-hitlist" style="display: flex; flex-direction: column; gap: 10px; margin-top: 12px">
     <div class="bulkbar sec" style="position: sticky; top: 8px; z-index: 4; padding: 8px 10px; gap: 6px; flex-wrap: wrap; align-items: center" data-bulk>
       {# type="submit" spelled out: htmx only takes the pressed button (the action) of a button outside its form then #}
-      {% set acts = [('seen', _('Remove from saved')), ('ignored', _('Ignore'))] if state == 'saved' else [('saved', _('Save')), ('seen', _('Seen')), ('ignored', _('Ignore'))] %}
+      {% set acts = [('seen', _('Remove from saved')), ('ignored', _('Ignore'))] if state == 'saved' else [('saved', _('Save for later')), ('seen', _('Seen')), ('ignored', _('Ignore'))] %}
       {% for a, label in acts %}<button type="submit" class="chip{{ ' danger' if a == 'ignored' else '' }}" form="tg-bulk" name="action" value="{{ a }}" data-bulk-action="{{ a }}">{{ label }}</button>{% endfor %}
       <span class="sub">{{ _("for the ticked hits") }}</span>
     </div>
@@ -108,7 +108,7 @@
       </a>
       {# the card's three buttons, as on the hits page #}
       <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--sep)">
-        {% for s, label, icon in [('saved', _('Save'), 'star'), ('seen', _('Seen'), 'check'), ('ignored', _('Ignore'), 'eye-off')] %}{% set on = h.state == s %}
+        {% for s, label, icon in [('saved', _('Save for later'), 'star'), ('seen', _('Seen'), 'check'), ('ignored', _('Ignore'), 'eye-off')] %}{% set on = h.state == s %}
         <form method="post" action="/tg/hits/{{ h.id }}/quick" style="margin: 0; {{ '' if loop.first else 'border-left: 1px solid var(--sep)' }}">
           <input type="hidden" name="state" value="{{ 'new' if on else s }}"><input type="hidden" name="tab" value="{{ state }}">{{ view }}
           <button style="width: 100%; height: 42px; border: 0; background: transparent; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 13.5px; font-weight: {{ '600' if on else '500' }}; color: {{ 'var(--link)' if on else 'var(--text)' }}" data-quick="{{ s }}">{{ ui.icon(icon, 15, 2) }}{{ label }}</button>

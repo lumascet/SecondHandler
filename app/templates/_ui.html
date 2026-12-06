@@ -123,7 +123,7 @@
 
 {# uppercase role tag (Verkaufen / Einkauf) #}
 {% macro tag(text, buy=false) -%}
-<span class="inline-block rounded px-1.5 text-[10.5px] leading-4 font-bold tracking-wide uppercase {{ 'bg-warn-soft text-warning' if buy else 'bg-brand-soft text-primary' }}">{{ text }}</span>
+<span class="badge badge-sm h-5 border-0 px-2 font-semibold whitespace-nowrap bg-hover text-base-content/80">{{ text }}</span>
 {%- endmacro %}
 
 {# price level chip (price gauge): level bargain | cheap | fair | expensive | very_expensive #}
@@ -164,6 +164,15 @@
 {# filter chip (link) #}
 {% macro chip(href, label, count=none, on=false) -%}
 <a href="{{ href }}" class="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-[13px] whitespace-nowrap no-underline {{ 'border-primary bg-brand-soft text-primary' if on else 'border-base-300 bg-base-100 hover:border-primary' }}">{{ label }}{% if count is not none %}<small class="text-[11px] opacity-65">{{ count }}</small>{% endif %}</a>
+{%- endmacro %}
+
+{# design rule 2: a group label (uppercase, grey) names several boxes and stands outside them; inside a box its title
+   is box_title, a field's name is label – never an eyebrow inside a box #}
+{% macro box_title(text, cls='') -%}
+<h3 class="text-[14px] font-semibold {{ cls }}">{{ text }}</h3>
+{%- endmacro %}
+{% macro label(text, cls='') -%}
+<div class="text-[12.5px] text-muted {{ cls }}">{{ text }}</div>
 {%- endmacro %}
 
 {# uppercase section label #}
