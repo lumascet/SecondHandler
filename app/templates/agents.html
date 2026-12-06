@@ -103,13 +103,14 @@
     </article>
 
     {# settings: a drawer from the right (daisyUI modal-end) #}
-    <dialog x-ref="dlg" class="modal modal-end" @click.self="$refs.dlg.close()" aria-label="{{ _('Settings') }}">
-      <div class="modal-box flex h-full max-h-none w-[min(520px,100%)] max-w-none flex-col gap-0 rounded-none p-0">
+    {# a centered window (12-06: the drawer on the right was narrow for this much); full screen on the phone #}
+    <dialog x-ref="dlg" class="modal" @click.self="$refs.dlg.close()" aria-label="{{ _('Settings') }}">
+      <div class="modal-box flex max-h-[90dvh] w-[min(720px,100%)] max-w-none flex-col gap-0 overflow-y-auto p-0 max-sm:h-full max-sm:max-h-none max-sm:rounded-none">
         {# head (design 12-06): the name (editable, part of the form below), its state and Pause, what its search finds #}
         <header class="flex flex-col gap-1.5 border-b border-base-300 px-5 pt-4 pb-3">
           {# phone: the name on its own line with the close button, the state and Pause below #}
           <div class="flex flex-wrap items-center gap-2">
-            <input name="name" value="{{ a.name }}" form="agent-form-{{ a.id }}" aria-label="{{ _('Name') }}" class="input input-ghost min-w-0 flex-1 px-1 text-[17px] font-semibold max-sm:basis-[calc(100%-3rem)]">
+            <label class="input input-ghost min-w-0 flex-1 gap-1.5 px-1 hover:bg-base-200 max-sm:basis-[calc(100%-3rem)]" title="{{ _('Rename') }}"><input name="name" value="{{ a.name }}" form="agent-form-{{ a.id }}" aria-label="{{ _('Name') }}" class="min-w-0 grow text-[17px] font-semibold"><span class="text-muted">{{ ui.icon('edit', 14) }}</span></label>
             {% if a.last_error %}{{ ui.pill(_("error"), 'bad', true, 'shrink-0 max-sm:order-2') }}{% elif not a.enabled %}{{ ui.pill(_("paused"), 'warn', true, 'shrink-0 max-sm:order-2') }}{% else %}{{ ui.pill(_("active"), 'ok', true, 'shrink-0 max-sm:order-2') }}{% endif %}
             <form method="post" action="/agents/{{ a.id }}/toggle" hx-post="/agents/{{ a.id }}/toggle" {{ swap|safe }} class="max-sm:order-2"><button class="btn btn-ghost btn-sm">{{ _("Pause") if a.enabled else _("Resume") }}</button></form>
             <button class="btn btn-ghost btn-sm btn-square max-sm:order-1" type="button" @click="$refs.dlg.close()" aria-label="{{ _('Close') }}">{{ ui.icon('x', 16) }}</button>
@@ -171,7 +172,7 @@
                 <span class="flex items-center gap-1.5">
                   <input name="add_price_from" x-model="pf" @keydown.enter="enter($event)" inputmode="numeric" placeholder="{{ _('from') }} €" aria-label="{{ _('from') }} €" class="input input-sm w-18 bg-base-200">
                   <input name="add_price_to" x-model="pt" @keydown.enter="enter($event)" inputmode="numeric" placeholder="{{ _('to') }} €" aria-label="{{ _('to') }} €" class="input input-sm w-18 bg-base-200">
-                  <button type="button" x-cloak class="btn btn-sm btn-square" :disabled="!kw.trim()" @click="add()" title="{{ _('Add a search term') }}" aria-label="{{ _('Add a search term') }}">{{ ui.icon('plus', 16) }}</button>
+                  <button type="button" x-cloak class="btn btn-sm" :disabled="!kw.trim()" @click="add()" title="{{ _('Add a search term') }}">{{ ui.icon('plus', 14) }}{{ _("Add") }}</button>
                 </span>
               </li>
             </ul>
@@ -200,7 +201,7 @@
               {% set lvl0 = a.geizhals_level or ('pct' if a.geizhals_pct else 'cheap') %}
               <select name="gh_level" x-model="lvl" class="select select-sm w-full bg-base-200" aria-label="{{ _('Price range') }}">{% for v, lbl in geizhals_levels() %}<option value="{{ v }}"{% if v == lvl0 %} selected{% endif %}>{{ lbl }}</option>{% endfor %}<option value="pct"{% if lvl0 == 'pct' %} selected{% endif %}>{{ _("Own percentage") }}</option></select>
               <label x-show="lvl === 'pct'" class="flex items-center gap-2"><input type="number" name="gh_pct" min="1" max="95" step="1" value="{{ a.geizhals_pct or 30 }}" class="input input-sm w-20 bg-base-200" aria-label="{{ _('% below the Geizhals new price') }}"><span>{{ _("% below the Geizhals new price") }}</span></label>
-              <label class="flex items-center gap-2"><input type="checkbox" name="gh_ship" class="checkbox checkbox-sm"{% if a.price_with_shipping %} checked{% endif %}><span>{{ _("Price incl. shipping (when the ad ships and its shipping is known)") }}</span></label>
+              <label class="flex cursor-pointer items-center justify-between gap-3"><span>{{ _("Price incl. shipping (when the ad ships and its shipping is known)") }}</span><input type="checkbox" name="gh_ship" class="toggle toggle-primary toggle-sm shrink-0"{% if a.price_with_shipping %} checked{% endif %}></label>
             </div>
             <details class="mt-1.5 text-[12px] text-muted"><summary class="cursor-pointer select-none">{{ _("How it works") }}</summary><p class="mt-1 leading-snug">{{ _("Only show and push ads in this price range, measured against the lowest new price on Geizhals. Dearer ones go to “Filtered” without a push. For ads Geizhals does not know, a price range is judged by their similar ads (your limits for similar ads), else by Claude's price verdict (with the screening on); without either they are pushed as usual.") }}</p></details>
           </div>

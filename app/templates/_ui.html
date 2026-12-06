@@ -289,7 +289,7 @@
    that shows it sends countries_shown, so a form without it leaves the stored choice alone. #}
 {% macro countries(selected, choices, summary) -%}
 <details class="text-[13px]" data-countries{% if selected %} open{% endif %}>
-  <summary class="cursor-pointer select-none"><span class="text-muted">{{ _("Countries") }}:</span> <strong>{{ summary }}</strong></summary>
+  <summary class="flex cursor-pointer list-none items-center justify-between gap-3 select-none"><span>{{ _("Countries") }}</span><span class="flex items-center gap-1 text-muted">{{ summary }}{{ icon('chevron-down', 13) }}</span></summary>
   <input type="hidden" name="countries_shown" value="1">
   <div class="mt-2 flex flex-wrap gap-1.5">{% for code, label in choices %}<label class="flex cursor-pointer items-center gap-1.5 rounded-full border border-base-300 bg-base-100 px-2.5 py-0.5 text-[12.5px] transition-colors has-[:checked]:border-primary has-[:checked]:bg-brand-soft has-[:checked]:text-primary"><input type="checkbox" name="countries" value="{{ code }}"{% if selected and code in selected %} checked{% endif %} class="sr-only">{{ label }}</label>{% endfor %}</div>
   <small class="mt-1.5 block text-[12px] text-muted">{{ _("None ticked: all countries. Sites of another country are not searched (willhaben, Shpock: Austria; Kleinanzeigen: Germany); on Vinted each seller's country is checked for the offers found.") }}</small>

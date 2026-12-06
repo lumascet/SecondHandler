@@ -226,8 +226,9 @@ def test_settings_platforms_page_and_save(client, monkeypatch):
     nav = page[page.index('<nav aria-label="Settings"'):]                 # the settings menu, not the account menu
     # the groups in order (settings_catalog, 12-06): by what you are doing – the platforms with their pace and the VPN,
     # buying, selling, the chats, shipping, Claude, notifications, the system
+    # (switched-off platforms – Kleinanzeigen here – folded into one row after the VPN)
     order = ['href="/settings"', "Platforms", 'href="/settings/quiet"', 'href="/settings/willhaben"',
-             'href="/settings/kleinanzeigen"', 'href="/settings/vpn"', "Buy", 'href="/settings/purchase"',
+             'href="/settings/vpn"', 'href="/settings/kleinanzeigen"', "Buy", 'href="/settings/purchase"',
              'href="/settings/prices"', "Selling", 'href="/settings/myads"', "Chats", 'href="/settings/chats"',
              'href="/settings/calendar"', "Shipping", 'href="/settings/shipping"', 'href="/settings/printers"', "Claude",
              'href="/settings/rules"', "Notifications", 'href="/settings/telegram"', 'href="/settings/paylivery"', "System",
@@ -257,7 +258,7 @@ def test_settings_platforms_page_and_save(client, monkeypatch):
     assert get_setting("kleinanzeigen_api_auth") == ""                             # deleted
     client.post("/settings/platform/kleinanzeigen", data={}, follow_redirects=False)
     assert get_setting("platform_kleinanzeigen_enabled") == "0"
-    assert ">off</small>" in client.get("/settings/kleinanzeigen").text          # the nav marks a switched-off site
+    assert ">off</span>" in client.get("/settings/kleinanzeigen").text           # the nav marks a switched-off site (a pill)
     ka.kleinanzeigen_limiter().min_gap_s = 0
     assert client.post("/settings/platform/willhaben", data={}).status_code == 404     # willhaben has its own form
     assert client.get("/settings/nope").status_code == 404

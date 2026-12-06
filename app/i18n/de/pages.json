@@ -194,7 +194,7 @@
  "Super like": "Super-Like",
  "Super like: you would buy it – saved": "Super-Like: würdest du kaufen – wird gemerkt",
  "Like: interesting, not to buy": "Gefällt: interessant, aber nicht zum Kaufen",
- "Right: like (interesting, not to buy – only your taste is kept) · up: super like (you would buy it – saved) · left: discard. What you choose teaches the search agent – “Refine with my swipes” in its settings.": "Rechts: gefällt (interessant, nicht zum Kaufen – nur dein Geschmack wird gemerkt) · hoch: Super-Like (würdest du kaufen – wird gemerkt) · links: verwerfen. Deine Wahl lernt der Suchagent – „Mit meinen Swipes verfeinern“ in seinen Einstellungen.",
+ "Right: like (interesting, not to buy – only your taste is kept) · up: super like (you would buy it – saved) · left: discard. What you choose teaches the search agent – “Refine with my swipes” in its settings.": "Rechts: gefällt (interessant, nicht zum Kaufen – nur dein Geschmack wird gemerkt) · hoch: Super-Like (würdest du kaufen – wird gemerkt) · links: verwerfen. Deine Wahl lernt der Suchagent – „Mit meinen Swipes schärfen“ in seinen Einstellungen.",
  "From {liked} liked ({super} you would buy) and {disliked} discarded hits:": "Aus {liked} gemochten ({super} davon würdest du kaufen) und {disliked} verworfenen Treffern:",
  "Your verdicts: {liked} liked ({super} would buy), {disliked} discarded": "Deine Urteile: {liked} gefallen ({super} würdest du kaufen), {disliked} verworfen",
  "Applied: the agent screens new hits with this instruction.": "Übernommen: der Agent prüft neue Treffer mit dieser Anweisung.",
@@ -276,5 +276,7 @@
  "Which ads count": "Welche Anzeigen zählen",
  "When Claude screens: notify for": "Wenn Claude prüft: benachrichtigen bei",
  "Before you are notified; what it sorts out stays visible under Filtered out.": "Vor der Benachrichtigung; was es aussortiert, bleibt unter „Aussortiert“ sichtbar.",
- "Claude confirms model and variant – two more calls per check with new hits.": "Claude bestätigt Modell und Variante – zwei Aufrufe mehr je Prüfung mit neuen Treffern."
+ "Claude confirms model and variant – two more calls per check with new hits.": "Claude bestätigt Modell und Variante – zwei Aufrufe mehr je Prüfung mit neuen Treffern.",
+ "Rename": "Umbenennen",
+ "What Claude keeps to": "Woran Claude sich hält"
 }

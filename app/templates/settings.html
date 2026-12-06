@@ -10,6 +10,7 @@
    of the content: a section's name or description, or a field's label or keywords, in the UI language or in English.
    A hit opens /settings/<id>#<anchor>; the page scrolls to that field and marks it for a moment. #}
 {% set dot = {'bad': 'bg-error', 'warn': 'bg-warning'} %}
+{% set nav_off_ids = [] %}{% for k, v in nav_flags.items() if v == 'off' %}{% set _x = nav_off_ids.append(k) %}{% endfor %}
 {% set section = section if section is defined and section else 'overview' %}
 {% set overview = section == 'overview' %}
 {% set ns = namespace(title=_("Overview"), group='') %}
@@ -17,7 +18,8 @@
 {% macro entry(href, label, active, flag) -%}
 <a href="{{ href }}" class="flex h-8 items-center justify-between gap-2 rounded-field px-2.5 pl-3.5 text-base-content no-underline {{ 'bg-brand-soft font-semibold text-primary' if active else 'hover:bg-hover' }}"{% if active %} aria-current="page"{% endif %}>
   <span class="truncate">{{ label }}</span>
-  {% if flag == 'off' %}<small class="shrink-0 text-[11.5px] text-muted">{{ _("off") }}</small>{% elif flag %}<span class="size-2 shrink-0 rounded-full {{ {'bad': 'bg-error', 'warn': 'bg-warning'}[flag] }}"></span>{% endif %}
+  {# the state as the overview shows it (design rule 7, 12-06): one pill – off, or check #}
+  {% if flag == 'off' %}{{ ui.pill(_("off"), '', false, 'shrink-0') }}{% elif flag %}{{ ui.pill(_("check"), flag, true, 'shrink-0') }}{% endif %}
 </a>
 {%- endmacro %}
 {% block content %}
@@ -42,7 +44,13 @@
       {% for g in nav_groups %}
       <div class="flex flex-col gap-0.5">
         {{ ui.eyebrow(g.label, 'px-2.5 pb-1.5') }}
-        {% for s in g.sections %}{{ entry('/settings/' ~ s.id, s.label, s.id == section, nav_flags.get(s.id, '')) }}{% endfor %}
+        {# switched-off platforms folded into one row, as on the overview; open when one of them is the page shown #}
+        {% set off = g.sections|selectattr('id', 'in', nav_off_ids)|list %}
+        {% for s in g.sections if s not in off %}{{ entry('/settings/' ~ s.id, s.label, s.id == section, nav_flags.get(s.id, '')) }}{% endfor %}
+        {% if off %}<details class="group/off" {% if section in off|map(attribute='id')|list %}open{% endif %}>
+          <summary class="flex h-8 cursor-pointer list-none items-center justify-between gap-2 rounded-field px-2.5 pl-3.5 text-muted hover:bg-hover"><span class="truncate">{{ _("{n} more platforms (off)", n=off|length) }}</span><span class="transition-transform group-open/off:rotate-180">{{ ui.icon('chevron-down', 13) }}</span></summary>
+          {% for s in off %}{{ entry('/settings/' ~ s.id, s.label, s.id == section, 'off') }}{% endfor %}
+        </details>{% endif %}
       </div>
       {% endfor %}
     </nav>{% endif %}

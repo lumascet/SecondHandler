@@ -39,7 +39,9 @@ def test_registered_off_by_default_with_a_settings_page(client):
     page = client.get("/settings/vinted").text
     assert "about 3 MB" in page and 'action="/settings/platform/vinted"' in page
     nav = page[page.index('<nav aria-label="Settings"'):]
-    assert all(f'href="/settings/{pid}"' in nav for pid in NEW) and nav.count(">off</small>") == 6
+    # switched off: a pill each, folded into one row (12-06, as on the overview)
+    menu = nav[:nav.index("</nav>")]                       # the page's own VPN line has an "off" pill too
+    assert all(f'href="/settings/{pid}"' in nav for pid in NEW) and menu.count(">off</span>") == 6 and "6 more platforms (off)" in menu
     assert "the shop is shown where other sites show the place" in client.get("/settings/preisjaeger").text
     client.post("/settings/platform/shpock", data={"enabled": "on", "product_search": "on"})
     assert platforms.enabled("shpock") and platforms.get("shpock").limiter.min_gap_s == 4.0
