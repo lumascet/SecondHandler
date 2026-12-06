@@ -1,44 +1,84 @@
 {% extends "base.html" %}
 {% import "_ui.html" as ui %}
 {% block content %}
-<div class="mx-auto flex max-w-[760px] min-w-0 flex-col gap-4">
+{# the ad's edit page (design 12-06): head with one Save for text, price and photos (it names the platforms the ad is
+   on) → Claude's proposal and questions → Text · Price · Photos. Claude's proposal and the Geizhals search swap
+   #edit-main only; the photos sit outside it (their fields belong to the form via form=), so a proposal keeps an
+   unsaved photo order. #}
+{% set ka = a.kleinanzeigen or {} %}
+{% set sites = ['willhaben'] + (['Vinted'] if (a.vinted or {}).get('id') and a.vinted.state != 'gone' else []) + (['Kleinanzeigen'] if ka.get('id') and ka.get('state') != 'gone' else []) %}
+<div class="mx-auto flex w-full max-w-[860px] min-w-0 flex-col gap-4">
   <a href="/myads?ad={{ a.ad_id }}" class="btn btn-ghost btn-sm -ml-2 self-start">{{ ui.icon('back', 16) }}{{ _("My ads") }}</a>
-  <div class="flex flex-col gap-1">
-    <h1 class="text-xl">{{ _("Edit ad") }}</h1>
-    <p class="break-words text-[13px] text-muted">{{ a.heading or a.ad_id }} · <a class="link link-primary no-underline" href="{{ a.url }}" target="_blank" rel="noopener">{{ _("View on willhaben") }}{{ ui.icon('external', 13) }}</a>
-      · {{ _("Status: {status}", status=a.status or '?') }}</p>
+  <div class="flex flex-wrap items-center gap-2">
+    <h1 class="min-w-0 flex-1 text-xl break-words max-sm:basis-full">{{ _("Edit: {title}", title=a.heading or a.ad_id) }}</h1>
+    <a href="/myads?ad={{ a.ad_id }}" class="btn btn-ghost">{{ _("Discard changes") }}</a>
+    <button form="edit-form" class="btn btn-primary" id="edit-save" {% if a.pending_action %}disabled{% endif %} data-save-sites>{{ _("Save on {sites}", sites=sites|join(' ' ~ _('and') ~ ' ') if sites|length < 3 else sites[:-1]|join(', ') ~ ' ' ~ _('and') ~ ' ' ~ sites[-1]) }}</button>
   </div>
+  <p class="-mt-2 text-[13px] text-muted">{{ _("Saves text, price and photos together on the platforms the ad is on; only what changed is sent. It runs in the background – you go back to the ad right away.") }}
+    · <a class="link link-primary inline-flex items-center gap-1 whitespace-nowrap no-underline" href="{{ a.url }}" target="_blank" rel="noopener">{{ _("View on willhaben") }}{{ ui.icon('external', 13) }}</a></p>
 
   {% if a.pending_action %}{{ ui.msg(_("This ad is being changed on willhaben in the background – wait until it is done before you save again."), 'warn') }}{% endif %}
   {% if unsaved %}{{ ui.msg(_("Your last changes were not saved on willhaben – they are filled in below. Save again when you are ready."), 'warn') }}{% endif %}
-  {# Claude's proposal and the form swap in place (htmx), no reload; saving runs as a background job #}
+  {% if a.last_error %}<p class="m-0 text-[13px] text-error" data-save-error>{{ a.last_error }}</p>{% endif %}
+  {% if (a.vinted or {}).get('error') %}<p class="m-0 text-[13px] text-error" data-save-error>Vinted: {{ a.vinted.error }}</p>{% endif %}
+
   <div id="edit-main" class="flex flex-col gap-4">
   {% if ai_error %}{{ ui.msg(ai_error, 'error') }}{% endif %}
-  {% if proposal %}
-  <section class="flex flex-col gap-1.5 rounded-box border border-base-300 border-l-4 border-l-primary bg-brand-soft px-4 py-3">
-    <strong>{{ _("Claude's proposal – not saved yet") }}</strong>
-    {% if proposal.note %}<p class="text-[13px]">{{ proposal.note }}</p>{% endif %}
-    <small class="text-xs text-muted">{{ _("Check the text below, change it if you like, then save on willhaben – or discard it.") }}</small>
-    <a href="/myads/{{ a.ad_id }}/edit" class="link link-primary self-start text-xs no-underline">{{ _("Discard proposal") }}</a>
-  </section>
-  {% endif %}
-
-  <form method="post" action="/myads/{{ a.ad_id }}/edit" id="edit-form" class="flex flex-col gap-4 rounded-box border border-base-300 bg-base-100 px-5 py-4">
-    <label class="flex flex-col gap-1.5"><span class="text-[12.5px] text-muted">{{ _("Title") }} <small class="text-xs">(<span id="len">{{ cur.heading|length }}</span>/60)</small></span>
-      <input name="heading" value="{{ cur.heading }}" maxlength="80" required class="input w-full bg-base-200"
-             oninput="document.getElementById('len').textContent = this.value.length"></label>
-    <label class="flex flex-col gap-1.5"><span class="text-[12.5px] text-muted">{{ _("Description") }}</span>
-      <textarea name="description" rows="14" required class="textarea w-full bg-base-200">{{ cur.description }}</textarea></label>
-    <label class="flex flex-col gap-1.5"><span class="text-[12.5px] text-muted">{{ _("Price (€)") }}</span>
-      <input name="price" id="price" inputmode="decimal" value="{{ ('%.2f'|format(cur.price)).rstrip('0').rstrip('.') if cur.price is not none else '' }}" class="input w-full bg-base-200"></label>
-    {% if proposal and proposal.price_estimate %}
-      <p class="-mt-2 flex flex-wrap items-center gap-2 text-[13px]">{{ _("Claude estimates {price}", price=proposal.price_estimate|eur) }}
-        <button type="button" class="btn btn-outline btn-xs" onclick="document.getElementById('price').value = '{{ ('%.2f'|format(proposal.price_estimate)).rstrip('0').rstrip('.') }}'">{{ _("use") }}</button></p>
+  <form method="post" action="/myads/{{ a.ad_id }}/edit" id="edit-form" enctype="multipart/form-data" class="flex flex-col gap-4">
+    <input type="hidden" name="orig_text" value="{{ orig_text if orig_text is defined else edit_hash(cur.heading, cur.description, cur.price) }}">
+    {% if proposal %}
+    {# Claude's proposal is already in the fields below; its questions are answered here #}
+    <section class="flex flex-col gap-2.5 rounded-box border border-primary/40 bg-base-100 px-5 py-4" data-proposal>
+      <div class="flex flex-wrap items-center gap-2">{{ ui.box_title(_("Claude's proposal – not saved yet"), 'flex-1') }}
+        <a href="/myads/{{ a.ad_id }}/edit" class="btn btn-ghost btn-sm">{{ _("Discard proposal") }}</a></div>
+      {% if proposal.note %}<p class="m-0 text-[13px]">{{ proposal.note }}</p>{% endif %}
+      <small class="text-[12.5px] text-muted">{{ _("It is in the fields below: check it, change it if you like, then save.") }}</small>
+    {% if proposal and proposal.questions %}
+    {# what Claude could not tell from text and photos: answered here, sent back with the text as the next revision #}
+    <fieldset class="flex flex-col gap-3 border-t border-base-300 pt-3" data-ad-questions>
+      <legend class="sr-only">{{ _("Claude's questions") }}</legend>
+      <strong>{{ _("Claude has one short question") if proposal.questions|length == 1 else _("Claude has {n} short questions", n=proposal.questions|length) }}</strong>
+      <input type="hidden" name="questions" value="{{ proposal.questions|tojson|forceescape }}">
+      {% for q in proposal.questions %}{{ ui.question(q) }}{% endfor %}
+      <div><button type="submit" class="btn btn-primary btn-sm" formaction="/myads/{{ a.ad_id }}/edit/ai" formnovalidate
+              hx-post="/myads/{{ a.ad_id }}/edit/ai" hx-target="#edit-main" hx-select="#edit-main" hx-swap="outerHTML"><span class="loading loading-spinner loading-xs hidden busy:inline-block"></span>{{ _("Work the answers in") }}</button></div>
+    </fieldset>
     {% endif %}
+    </section>
+    {% endif %}
+
+    {{ ui.eyebrow(_("Content"), 'mt-1 -mb-2') }}
+    <section class="flex flex-col gap-3.5 rounded-box border border-base-300 bg-base-100 px-5 py-4" data-edit-group="text">
+      {{ ui.box_title(_("Text")) }}
+      <label class="grid grid-cols-1 gap-1.5 sm:grid-cols-[130px_minmax(0,1fr)] sm:items-center"><span class="text-[13px] text-muted">{{ _("Title") }} <small class="text-xs">(<span id="len">{{ cur.heading|length }}</span>/60)</small></span>
+        <input name="heading" value="{{ cur.heading }}" maxlength="80" required class="input w-full bg-base-200"
+               oninput="document.getElementById('len').textContent = this.value.length"></label>
+      <label class="grid grid-cols-1 gap-1.5 sm:grid-cols-[130px_minmax(0,1fr)]"><span class="pt-2 text-[13px] text-muted">{{ _("Description") }}</span>
+        <textarea name="description" rows="12" required class="textarea w-full bg-base-200">{{ cur.description }}</textarea></label>
+      <div class="grid grid-cols-1 gap-1.5 sm:grid-cols-[130px_minmax(0,1fr)]"><span class="hidden sm:block"></span>
+        <div class="flex flex-col gap-1.5">
+          <div class="join w-full">
+            <input name="instruction" value="{{ instruction or '' }}" placeholder="{{ _('Revise with Claude: e.g. shorter, mention that the battery is new') }}" aria-label="{{ _('Revise with Claude') }}" class="input join-item min-w-0 w-full bg-base-200">
+            <button type="submit" class="btn join-item whitespace-nowrap" formaction="/myads/{{ a.ad_id }}/edit/ai" formnovalidate
+                    hx-post="/myads/{{ a.ad_id }}/edit/ai" hx-target="#edit-main" hx-select="#edit-main" hx-swap="outerHTML"><span class="loading loading-spinner loading-xs hidden busy:inline-block"></span>{{ _("Revise") }}</button>
+          </div>
+          <small class="text-xs text-muted">{{ _("Claude sees the text, the ad's photos and your rules; nothing is saved until you save. 10–60 seconds.") }}</small>
+        </div>
+      </div>
+    </section>
+
+    <section class="flex flex-col gap-3.5 rounded-box border border-base-300 bg-base-100 px-5 py-4" data-edit-group="price">
+      {{ ui.box_title(_("Price")) }}
+      <div class="grid grid-cols-1 gap-1.5 sm:grid-cols-[130px_minmax(0,1fr)] sm:items-center"><label for="price" class="text-[13px] text-muted">{{ _("Price (€)") }}</label>
+        <div class="flex flex-wrap items-center gap-2">
+          <input name="price" id="price" inputmode="decimal" value="{{ ('%.2f'|format(cur.price)).rstrip('0').rstrip('.') if cur.price is not none else '' }}" class="input w-32 bg-base-200">
+          {% if proposal and proposal.price_estimate %}<span class="text-[13px] text-muted">{{ _("Claude estimates {price}", price=proposal.price_estimate|eur) }}</span>
+          <button type="button" class="btn btn-sm" onclick="document.getElementById('price').value = '{{ ('%.2f'|format(proposal.price_estimate)).rstrip('0').rstrip('.') }}'">{{ _("Use the estimate") }}</button>{% endif %}
+        </div></div>
     {# the Geizhals spec sheet at the end of the text, like in ad creation: search, put in (replacing the one there),
        remove – only the form changes, "Save on all sites" sends it #}
     {% set g = gh if gh is defined else {} %}{% set sheet = geizhals_sheet(cur.description) %}
-    <fieldset class="flex flex-col gap-2 rounded-field bg-base-200 px-3.5 py-3" id="geizhals">
+    <fieldset class="flex flex-col gap-2 border-t border-base-300 pt-3.5" id="geizhals">
       <legend class="sr-only">Geizhals</legend>
       <div class="flex flex-wrap items-center justify-between gap-2 text-[13px]"><strong>{{ _("Geizhals spec sheet") }}</strong>
         {% if sheet %}<span class="flex min-w-0 flex-wrap items-center gap-2"><span class="min-w-0 break-words text-muted">{{ _("in the text: {name}", name=sheet[2]) }}</span>
@@ -62,68 +102,41 @@
       {% if g.get('verified') is sameas false %}<small class="text-xs text-warning">{{ _("Variant not confirmed – check that this is the right model") }}</small>{% endif %}
       {% elif g.get('match') and not g.get('error') %}<small class="text-xs text-muted">{{ _("Spec sheet of {name} is in the text – check it, then save on willhaben.", name=g.match.name) }}</small>{% endif %}
     </fieldset>
-    <div class="flex flex-wrap items-center gap-2">
-      <button class="btn btn-primary" {% if a.pending_action %}disabled{% endif %}>{{ _("Save on all sites") }}</button>
-      <small class="text-muted">{{ _("Runs in the background – you go back to the ad right away.") }}</small>
-    </div>
-    <small class="text-xs text-muted">{{ _("Only title, description and price change; photos, category and everything else stay as they are. willhaben may check the changed ad again before it shows the new version – the status in My ads tells you.") }}</small>
-
-    {% if proposal and proposal.questions %}
-    {# what Claude could not tell from text and photos: answered here, sent back with the text as the next revision #}
-    <fieldset class="flex flex-col gap-3 rounded-field border-l-[3px] border-primary bg-brand-soft px-3.5 py-3" data-ad-questions>
-      <legend class="sr-only">{{ _("Claude's questions") }}</legend>
-      <strong>{{ _("Claude has one short question") if proposal.questions|length == 1 else _("Claude has {n} short questions", n=proposal.questions|length) }}</strong>
-      <input type="hidden" name="questions" value="{{ proposal.questions|tojson|forceescape }}">
-      {% for q in proposal.questions %}{{ ui.question(q) }}{% endfor %}
-      <div><button type="submit" class="btn btn-primary btn-sm" formaction="/myads/{{ a.ad_id }}/edit/ai" formnovalidate
-              hx-post="/myads/{{ a.ad_id }}/edit/ai" hx-target="#edit-main" hx-select="#edit-main" hx-swap="outerHTML"><span class="loading loading-spinner loading-xs hidden busy:inline-block"></span>{{ _("Work the answers in") }}</button></div>
-    </fieldset>
-    {% endif %}
-    <fieldset class="flex flex-col gap-2 border-t border-base-300 pt-4">
-      <legend class="text-sm font-semibold">{{ _("Revise with Claude") }}</legend>
-      <div class="join w-full">
-        <input name="instruction" value="{{ instruction or '' }}" placeholder="{{ _('e.g. shorter, more convincing title, mention that the battery is new') }}" class="input join-item min-w-0 w-full bg-base-200">
-        <button type="submit" class="btn join-item whitespace-nowrap" formaction="/myads/{{ a.ad_id }}/edit/ai" formnovalidate
-                hx-post="/myads/{{ a.ad_id }}/edit/ai" hx-target="#edit-main" hx-select="#edit-main" hx-swap="outerHTML"><span class="loading loading-spinner loading-xs hidden busy:inline-block"></span>{{ _("Revise") }}</button>
-      </div>
-      <small class="text-xs text-muted">{{ _("Claude sees the text above, the ad's photos and your rules. Nothing is saved until you click “Save on all sites”. Takes 10–60 seconds.") }}</small>
-    </fieldset>
+    </section>
   </form>
   </div>
 
-  <section id="photos" class="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 px-5 py-4">
-    <header class="flex flex-wrap items-baseline gap-2"><strong>{{ _("Photos") }}</strong>
-      <small class="text-xs text-muted">· {{ _("the first photo is the cover") }}</small></header>
+  <section id="photos" class="flex flex-col gap-3 rounded-box border border-base-300 bg-base-100 px-5 py-4" data-edit-group="photos">
+    <div class="flex flex-wrap items-baseline gap-2">{{ ui.box_title(_("Photos")) }}
+      <small class="text-[12.5px] text-muted">{{ _("← → to order · the first is the cover") }}</small></div>
     {% if cur.images_error %}
-      <p class="text-[13px] text-error">{{ _("Could not load the photos from willhaben: {error}", error=cur.images_error) }}</p>
+      <p class="m-0 text-[13px] text-error">{{ _("Could not load the photos from willhaben: {error}", error=cur.images_error) }}</p>
     {% else %}
-    <form method="post" action="/myads/{{ a.ad_id }}/photos" enctype="multipart/form-data" id="photo-form" class="flex flex-col gap-3">
-      <div class="grid grid-cols-[repeat(auto-fill,minmax(130px,1fr))] gap-2.5" id="photo-grid">
+    <div class="flex flex-col gap-3" id="photo-form">
+      <input type="hidden" name="with_photos" value="1" form="edit-form">
+      <input type="hidden" name="orig_order" value="{{ cur.images|map(attribute='reference')|join('|') }}" form="edit-form">
+      <div class="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5" id="photo-grid">
         {% for img in cur.images %}
         <div class="photo-tile group relative overflow-hidden rounded-[10px] border border-base-300">
-          <input type="hidden" name="order" value="{{ img.reference }}">
+          <input type="hidden" name="order" value="{{ img.reference }}" form="edit-form">
           {# like ui.thumb, plus referrerpolicy (willhaben photos need it): placeholder when there is no URL or it fails #}
           <span class="relative grid h-[110px] w-full place-items-center overflow-hidden bg-hover text-muted/60 group-[.removed]:opacity-25">{{ ui.icon('image', 18, 1.5) }}{% if img.thumb %}<img src="{{ img.thumb }}" alt="" loading="lazy" referrerpolicy="no-referrer" class="absolute inset-0 size-full object-cover" onerror="this.remove()">{% endif %}</span>
           {{ ui.pill(_("Cover"), 'ok', false, 'absolute top-1.5 left-1.5 hidden group-first:inline-flex') }}
-          {# four equal columns that may shrink: in a 130 px tile the buttons' own padding pushed the last one out #}
-          <div class="grid grid-cols-4 gap-1 p-1">
-            <button type="button" class="btn btn-outline btn-xs min-w-0 px-0 group-first:invisible group-[.removed]:invisible" data-move="-1" title="{{ _('Move left') }}" aria-label="{{ _('Move left') }}">{{ ui.icon('back', 14) }}</button>
-            <button type="button" class="btn btn-outline btn-xs min-w-0 px-0 group-first:invisible group-[.removed]:invisible" data-cover title="{{ _('Make cover photo') }}" aria-label="{{ _('Make cover photo') }}">{{ ui.icon('star', 14) }}</button>
-            <button type="button" class="btn btn-outline btn-xs min-w-0 px-0 group-last:invisible group-[.removed]:invisible" data-move="1" title="{{ _('Move right') }}" aria-label="{{ _('Move right') }}">{{ ui.icon('chevron-right', 14) }}</button>
-            <button type="button" class="btn btn-outline btn-xs min-w-0 px-0 group-[.removed]:border-error group-[.removed]:text-error" data-remove title="{{ _('Remove') }}" aria-label="{{ _('Remove') }}">{{ ui.icon('x', 14) }}</button>
+          {# words, not only symbols (design 12-06): ← Cover →, then Remove; the arrows work on the phone too #}
+          <div class="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-1 p-1">
+            <button type="button" class="btn btn-xs min-w-0 px-1.5 group-first:invisible group-[.removed]:invisible" data-move="-1" title="{{ _('Move left') }}" aria-label="{{ _('Move left') }}">←</button>
+            <button type="button" class="btn btn-xs min-w-0 px-1 group-first:btn-disabled group-[.removed]:invisible" data-cover title="{{ _('Make cover photo') }}">{{ _("Cover") }}</button>
+            <button type="button" class="btn btn-xs min-w-0 px-1.5 group-last:invisible group-[.removed]:invisible" data-move="1" title="{{ _('Move right') }}" aria-label="{{ _('Move right') }}">→</button>
+            <button type="button" class="btn btn-ghost btn-xs col-span-3 min-w-0 text-muted group-[.removed]:text-error" data-remove>{{ _("Remove") }}</button>
           </div>
         </div>
         {% endfor %}
       </div>
-      <label class="flex flex-col gap-1.5"><span class="text-[12.5px] text-muted">{{ _("Add photos") }}</span>
-        <input type="file" name="photos" accept="image/*,.heic,.heif" multiple class="file-input file-input-sm w-full bg-base-200"></label>
-      <small class="text-xs text-muted">{{ _("New photos join the grid above: move them or make one the cover like the others. HEIC (iPhone) works too.") }}</small>
-      <div class="flex flex-wrap items-center gap-2">
-        <button id="photo-save" class="btn btn-primary" {% if a.pending_action %}disabled{% endif %}>{{ _("Save photos on all sites") }}</button>
-        <small class="text-xs text-muted" id="photo-count"></small>
-      </div>
-      <small class="text-xs text-muted">{{ _("Saves only the photos, on every site the ad is on (Vinted gets the same photos in the same order, your originals where the app has them). Unsaved text changes above are not included. At most {n} photos; removed photos are gone.", n=15) }}</small>
-    </form>
+      <label class="flex flex-wrap items-center gap-2"><span class="btn btn-sm">{{ ui.icon('plus', 14) }}{{ _("Add photos") }}</span>
+        <input type="file" name="photos" form="edit-form" accept="image/*,.heic,.heif" multiple class="sr-only">
+        <small class="text-[12.5px] text-muted">{{ _("HEIC (iPhone) works too. At most {n} photos; removed photos are gone.", n=15) }}</small>
+        <small class="text-[12.5px] text-muted" id="photo-count"></small></label>
+    </div>
     <script>
       (() => {
         const grid = document.getElementById('photo-grid'), form = document.getElementById('photo-form');
@@ -133,7 +146,7 @@
         const update = () => {
           const n = grid.querySelectorAll('.photo-tile:not(.removed)').length;
           count.textContent = txt.n.replace('{n}', n) + (n > MAX ? ' – ' + txt.max : n < 1 ? ' – ' + txt.none : '');
-          document.getElementById('photo-save').disabled = n > MAX || n < 1;
+          document.getElementById('edit-save').disabled = n > MAX || n < 1;
         };
         grid.addEventListener('click', e => {
           const b = e.target.closest('button'); if (!b) return;

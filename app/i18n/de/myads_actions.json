@@ -100,5 +100,19 @@
  "Records the pieces sold that are missing here, sells on and puts the ad online again on willhaben – as a new ad when willhaben offers no way back.": "Bucht die hier fehlenden verkauften Stück nach, verkauft weiter und stellt die Anzeige auf willhaben wieder online – als neue Anzeige, wenn willhaben keinen Weg zurück anbietet.",
  "Putting online again…": "Wird wieder online gestellt…",
  "Queued: online again": "Eingereiht: wieder online stellen",
- "Claude sees the text above, the ad's photos and your rules. Nothing is saved until you click “Save on all sites”. Takes 10–60 seconds.": "Claude sieht den Text oben, die Fotos der Anzeige und deine Regeln. Gespeichert wird erst mit „Auf allen Seiten speichern“. Dauert 10–60 Sekunden."
+ "Claude sees the text above, the ad's photos and your rules. Nothing is saved until you click “Save on all sites”. Takes 10–60 seconds.": "Claude sieht den Text oben, die Fotos der Anzeige und deine Regeln. Gespeichert wird erst mit „Auf allen Seiten speichern“. Dauert 10–60 Sekunden.",
+ "Edit: {title}": "Bearbeiten: {title}",
+ "Discard changes": "Änderungen verwerfen",
+ "Save on {sites}": "Auf {sites} speichern",
+ "and": "und",
+ "Saves text, price and photos together on the platforms the ad is on; only what changed is sent. It runs in the background – you go back to the ad right away.": "Speichert Text, Preis und Fotos zusammen auf den Plattformen, auf denen die Anzeige steht; nur was sich geändert hat, wird gesendet. Läuft im Hintergrund – du kommst gleich zurück zur Anzeige.",
+ "It is in the fields below: check it, change it if you like, then save.": "Er steht schon in den Feldern unten: prüfen, nach Wunsch ändern, dann speichern.",
+ "Content": "Inhalt",
+ "Text": "Text",
+ "Revise with Claude: e.g. shorter, mention that the battery is new": "Mit Claude überarbeiten: z. B. kürzer, erwähnen, dass der Akku neu ist",
+ "Claude sees the text, the ad's photos and your rules; nothing is saved until you save. 10–60 seconds.": "Claude sieht den Text, die Fotos der Anzeige und deine Regeln; gespeichert wird erst mit „Speichern“. 10–60 Sekunden.",
+ "Use the estimate": "Schätzung übernehmen",
+ "← → to order · the first is the cover": "← → zum Ordnen · das erste ist das Titelbild",
+ "HEIC (iPhone) works too. At most {n} photos; removed photos are gone.": "HEIC (iPhone) geht auch. Höchstens {n} Fotos; entfernte Fotos sind weg.",
+ "willhaben: text and photos saved – status now: {status}": "willhaben: Text und Fotos gespeichert – Status jetzt: {status}"
 }

@@ -6,7 +6,7 @@ from app.db import MyAd, session
 from app.services import my_ads
 from app.willhaben.session import ApiResponse
 from tests.test_myads_actions import _Editor
-from tests.conftest import wait_jobs  # noqa: E402
+from tests.conftest import finish_jobs, wait_jobs  # noqa: E402
 
 LIST = "/webapi/iad/atimage/1000000001"
 ASSOC = "/webapi/iad-upload/atimage/1000000001/order-and-associate"
@@ -163,7 +163,9 @@ def test_new_photos_take_their_place_in_the_grid(editor):
         db.commit()
     with TestClient(app) as c:
         page = c.get("/myads/1000000001/edit").text
-        assert 'accept="image/*,.heic,.heif"' in page and "Save photos on all sites" in page
+        # one Save for text, price and photos (12-06): the photo fields belong to the edit form
+        assert 'accept="image/*,.heic,.heif"' in page and 'name="photos" form="edit-form"' in page
+        assert "Save photos on all sites" not in page and "data-save-sites" in page
         c.post("/myads/1000000001/photos", data={"order": [ref("b"), "new:0", ref("a")]},
                files=[("photos", ("neu.png", b"x", "image/png"))], follow_redirects=False)
         wait_jobs()
@@ -191,3 +193,48 @@ async def test_the_vinted_copy_follows(editor, monkeypatch):
     assert await my_ads._photos_elsewhere("1000000001") == "Vinted: Vinted down"
     with session() as db:
         assert "Vinted down" in db.get(MyAd, "1000000001").vinted["error"]
+
+
+def test_one_save_sends_only_what_changed(monkeypatch):
+    """The edit page's one Save: unchanged text is not sent again, an unchanged photo order not either; both changed
+    go out as one job."""
+    from app.main import _edit_hash, app
+    calls = []
+    monkeypatch.setattr(my_ads, "enqueue_save", lambda ad_id, h, d, p, *, text=True, order=None, new_photos=(): calls.append((text, order, len(new_photos))) or True)
+    orig = _edit_hash("Rad", "Text", 50)
+    base = {"heading": "Rad", "description": "Text", "price": "50", "orig_text": orig, "orig_order": "a|b", "with_photos": "1"}
+    with TestClient(app) as c:
+        c.post("/myads/1000000001/edit", data={**base, "order": ["a", "b"]}, follow_redirects=False)       # nothing
+        c.post("/myads/1000000001/edit", data={**base, "order": ["b", "a"]}, follow_redirects=False)       # photos
+        c.post("/myads/1000000001/edit", data={**base, "price": "45", "order": ["a", "b"]}, follow_redirects=False)
+        c.post("/myads/1000000001/edit", data={**base, "price": "45", "order": ["b", "a"]},
+               files=[("photos", ("neu.png", b"x", "image/png"))], follow_redirects=False)
+    assert calls == [(False, ["b", "a"], 0), (True, None, 0), (True, ["b", "a"], 1)]
+
+
+async def test_one_save_job_saves_text_then_photos(monkeypatch):
+    """enqueue_save with both: willhaben's text first, then the photos, then the other sites – one job, the ad free
+    again afterwards; the result line names willhaben and Vinted."""
+    with session() as db:
+        db.add(MyAd(ad_id="1000000009", heading="Rad", status="active", vinted={"id": "v1", "state": "active"}))
+        db.commit()
+    steps = []
+
+    async def edit(ad_id, h, d, p):
+        steps.append(("text", h, p))
+
+    async def set_photos(ad_id, order, new, originals=None):
+        steps.append(("photos", order, len(new)))
+
+    async def elsewhere(ad_id):
+        steps.append(("vinted",))
+        return "Vinted: photos replaced"
+    monkeypatch.setattr(my_ads, "edit", edit)
+    monkeypatch.setattr(my_ads, "set_photos", set_photos)
+    monkeypatch.setattr(my_ads, "_photos_elsewhere", elsewhere)
+    assert my_ads.enqueue_save("1000000009", "Rad neu", "Text", 45.0, text=True, order=["b", "new:0"],
+                               new_photos=[("neu.png", b"\x89PNG\r\n\x1a\n" + b"0" * 64)])
+    await finish_jobs()
+    assert steps == [("text", "Rad neu", 45.0), ("photos", ["b", "new:0"], 1), ("vinted",)]
+    with session() as db:
+        assert db.get(MyAd, "1000000009").pending_action is None

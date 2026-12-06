@@ -605,6 +605,63 @@ def enqueue_photos(ad_id: str, order: list[str], new_photos: list[tuple[str, byt
     return True
 
 
+def enqueue_save(ad_id: str, heading: str, description: str, price: float | None, *, text: bool = True,
+                 order: list[str] | None = None, new_photos: list[tuple[str, bytes]] = ()) -> bool:
+    """The edit page's one "Save" (12-06): text and price and/or the photos as ONE background job – willhaben first,
+    then the photos on the other sites. `text`: title, description or price changed; `order` (None: photos
+    unchanged): the photos as the page has them. The result names each platform. False: the ad already waits."""
+    from pathlib import Path
+
+    from app.willhaben.insert import InsertError
+    if order is None and not new_photos:
+        return enqueue_edit(ad_id, heading, description, price) if text else False
+    if not text:
+        return enqueue_photos(ad_id, order or [], list(new_photos))
+    if not heading.strip() or not description.strip():
+        raise InsertError(t("Title and description must not be empty"))
+    new_photos = [_photo_ok(name, data) for name, data in new_photos]
+    unsaved = {"unsaved": {"heading": heading, "description": description, "price": price}}
+    row = _mark(ad_id, "edit", {"edit": {"heading": heading, "description": description, "price": price}})
+    if row is None:
+        return False
+    folder = _photo_dir(ad_id)
+    folder.mkdir(parents=True, exist_ok=True)
+    files = []
+    for i, (name, data) in enumerate(new_photos):
+        path = folder / f"{i:02d}{Path(name).suffix.lower()}"
+        path.write_bytes(data)
+        files.append((name, path))
+
+    async def run(job: jobs.Job) -> str:
+        import shutil
+        try:
+            try:
+                await edit(ad_id, heading, description, price)
+            except Exception as e:
+                _unmark(ad_id, t("Saving failed: {error}", error=e), unsaved)
+                raise
+            try:
+                r = await set_photos(ad_id, order or [], [(name, path.read_bytes()) for name, path in files],
+                                     originals=[path for _, path in files])
+            except Exception as e:      # the text is on willhaben; only the photos failed
+                _unmark(ad_id, t("Saving the photos failed: {error}", error=e))
+                raise
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
+        _unmark(ad_id, payload=None)
+        done = t("willhaben: text and photos saved – status now: {status}", status=(r.status if r else "") or "")
+        return done + (f" · {more}" if (more := await _photos_elsewhere(ad_id)) else "")
+
+    def cancelled() -> None:
+        import shutil
+        _unmark(ad_id, payload=unsaved)
+        shutil.rmtree(folder, ignore_errors=True)
+
+    jobs.submit("myads-edit", t("Save „{title}“ on all sites", title=(heading or ad_id)[:60]), run,
+                current=f"ad:{ad_id}", on_cancel=cancelled, quiet=True)
+    return True
+
+
 async def load_for_edit(ad_id: str) -> dict[str, Any]:
     """Current title, description (plain text) and price as willhaben has them."""
     from app.willhaben import insert

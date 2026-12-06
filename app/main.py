@@ -2320,9 +2320,9 @@ async def myads_edit_ai(request: Request, ad_id: str, heading: str = Form(""), d
     try:
         prop = await my_ads.ai_revise(ad_id, heading, description, value, instruction)
     except LLMError as e:   # shown inside the part htmx swaps (#edit-main), not in the page head
-        return render(request, "myad_edit.html", a=row, cur=cur, instruction=instruction,
+        return render(request, "myad_edit.html", a=row, cur=cur, instruction=instruction, orig_text=form.get("orig_text") or "",
                       ai_error=t("Claude could not revise the ad: {error}", error=e))
-    return render(request, "myad_edit.html", a=row, instruction=instruction, proposal=prop,
+    return render(request, "myad_edit.html", a=row, instruction=instruction, proposal=prop, orig_text=form.get("orig_text") or "",
                   cur={"heading": prop["heading"], "description": prop["description"], "price": value})
 
 
@@ -2357,19 +2357,43 @@ async def myads_edit_geizhals(ad_id: str, request: Request, heading: str = Form(
             gh.update(await geizhals.lookup(gh["query"]) or {})
     except geizhals.GeizhalsError as e:
         gh["error"] = str(e)
-    return render(request, "myad_edit.html", a=row, cur=cur, gh=gh)
+    return render(request, "myad_edit.html", a=row, cur=cur, gh=gh, orig_text=(await request.form()).get("orig_text") or "")
+
+
+def _edit_hash(heading: str, description: str, price: Any) -> str:
+    """The edit page's text as one fingerprint (orig_text): Save sends the text only when it changed."""
+    import hashlib
+    try:
+        p = float(price) if price not in (None, "") else None
+    except (TypeError, ValueError):
+        p = None
+    return hashlib.sha1(f"{heading.strip()}\x00{description.strip()}\x00{p}".encode()).hexdigest()
+
+
+templates.env.globals.update(edit_hash=_edit_hash)
 
 
 @app.post("/myads/{ad_id}/edit")
-async def myads_edit_save(ad_id: str, heading: str = Form(...), description: str = Form(...), price: str = Form("")):
-    """Background job (lane ads): back to the ad, which shows "Saving…" until willhaben has it."""
+async def myads_edit_save(ad_id: str, heading: str = Form(...), description: str = Form(...), price: str = Form(""),
+                          order: list[str] = Form(default=[]), photos: list[UploadFile] = File(default=[]),
+                          orig_text: str = Form(""), orig_order: str = Form(""), with_photos: str = Form("")):
+    """The edit page's one Save (12-06): text, price and photos together as one background job (lane ads); back to
+    the ad, which shows "Saving…" until willhaben has it. orig_text / orig_order: what the page was loaded with –
+    only what changed is sent; with_photos: the page had its photo grid."""
     from app.willhaben.insert import InsertError
     try:
         value = min_price_svc.parse_form(price.replace("€", ""))    # 12.5, 12,50 and 1.250,50 alike
     except ValueError:
         return back(f"/myads/{ad_id}/edit?msg={quote(t('Invalid price'), safe='')}")
+    files = [(f.filename or "photo.jpg", data) for f in photos if f and f.filename and (data := await f.read())]
+    now_text = _edit_hash(heading, description, value)
+    text_changed = not orig_text or orig_text != now_text
+    photos_changed = bool(with_photos) and (bool(files) or "|".join(order) != orig_order)
+    if not text_changed and not photos_changed:
+        return back(f"/myads?ad={quote(ad_id, safe='')}&msg={quote(t('Nothing changed'), safe='')}")
     try:
-        queued = my_ads.enqueue_edit(ad_id, heading, description, value)
+        queued = my_ads.enqueue_save(ad_id, heading, description, value, text=text_changed,
+                                     order=order if photos_changed else None, new_photos=files)
     except InsertError as e:
         return back(f"/myads/{ad_id}/edit?msg={quote(t('Saving failed: {error}', error=e), safe='')}")
     if not queued:

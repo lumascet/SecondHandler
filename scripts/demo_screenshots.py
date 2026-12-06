@@ -435,6 +435,17 @@ def patch() -> None:
                             first_published_at=row.published_at, end_date=row.end_date, images=[row.image_url] if row.image_url else [],
                             location="1070 Wien", is_private=True, shipping="ship", shipping_price=5.9, paylivery_enabled=True)
     app_main.get_public = lambda: Public()
+
+    from app.services import my_ads
+
+    async def load_for_edit(ad_id):                     # My ads → Edit: the ad as willhaben's form has it
+        with session() as db:
+            row = db.get(MyAd, str(ad_id))
+        pics = [row.image_url] + [img(k) for k in PICTURES if row.image_url and k.split("-")[0] in row.image_url][:2]
+        return {"heading": row.heading, "description": OWN_TEXT.get(row.ad_id, ""), "price": OWN_PRICE[row.ad_id],
+                "images": [{"reference": f"demo-{i}", "thumb": u} for i, u in enumerate(filter(None, pics))],
+                "images_error": None}
+    my_ads.load_for_edit = load_for_edit
     ok = {"willhaben": ("willhaben", "logged in as Max Muster"), "claude": ("Claude", "subscription, signed in"),
           "ha": ("Home Assistant", "connected"), "telegram": ("Telegram", "bot connected"),
           "live_chat": ("Live chat", "connected")}
