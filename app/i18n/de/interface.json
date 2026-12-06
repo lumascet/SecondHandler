@@ -283,5 +283,7 @@
  "month (30 days)": "Monat (30 Tage)",
  "That did not work (HTTP {status}).": "Das hat nicht geklappt (HTTP {status}).",
  "The app is not reachable right now (restarting?) – nothing was done, try again.": "Die App ist gerade nicht erreichbar (Neustart?) – nichts wurde ausgeführt, bitte nochmal versuchen.",
- "Discard draft": "Entwurf verwerfen"
+ "Discard draft": "Entwurf verwerfen",
+ "Agents": "Agenten",
+ "Ads": "Anzeigen"
 }

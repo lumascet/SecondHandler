@@ -9,8 +9,8 @@
       <textarea name="description" rows="4" placeholder="{{ _('What did you do, what did you expect, what happened instead?') }}" class="textarea w-full min-w-0 bg-base-200">{{ description }}</textarea></label>
     {{ ui.switch_row(_("Include INFO log lines"), _("more detail, longer report"), include_info, 'name="include_info" value="1"') }}
     {{ ui.switch_row(_("Include settings"), _("harmless values only, everything else as set/empty"), include_settings, 'name="include_settings" value="1"') }}
-    <div><button class="btn btn-primary">{{ _("Create report") }}</button></div>
     <small class="text-[12.5px] text-muted">{{ _("Removed or replaced before you see it:") }} {% for r in removed %}{{ _(r) }}{% if not loop.last %}; {% endif %}{% endfor %}. {{ _("Nothing is uploaded, e-mailed or sent by the app.") }}</small>
+    <div><button class="btn btn-primary">{{ _("Create report") }}</button></div>
   </form>
   {% if report %}
   <section class="min-w-0 overflow-hidden rounded-box border border-base-300 bg-base-100">

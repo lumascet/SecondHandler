@@ -54,7 +54,11 @@
     </div>
     <div class="remote-screen relative overflow-hidden rounded-lg border-2 border-base-300 bg-white leading-[0] outline-none focus:border-primary" tabindex="0" title="{{ _('Click, then type') }}"><img alt="{{ _('Loading browser window …') }}" draggable="false" class="w-full cursor-pointer touch-none select-none">
       {# shown after a while without input: no frames are fetched, so the browser page may go idle #}
-      <div class="remote-paused absolute inset-0 grid cursor-pointer place-items-center bg-black/60 text-sm font-semibold leading-normal text-white" hidden>{{ _("Paused – click to continue") }}</div></div>
+      <div class="remote-paused absolute inset-0 grid cursor-pointer place-items-center bg-black/60 text-sm font-semibold leading-normal text-white" hidden>{{ _("Paused – click to continue") }}</div>
+      {# lost: over the window, not a small grey line beside it (design 12-06) #}
+      <div class="remote-lost absolute inset-0 flex min-h-48 flex-col items-center justify-center gap-3 bg-base-200/95 p-4 text-center text-sm leading-normal text-base-content" hidden>
+        <span class="font-semibold">{{ _("Connection to the browser interrupted …") }}</span>
+        <button type="button" class="btn btn-sm" onclick="location.reload()">{{ _("Reconnect") }}</button></div></div>
     {# recording what this window does (a named capture, data/captures) and the captures so far #}
     <div class="flex flex-wrap items-center gap-2 text-[12.5px]" data-remote-record>
       {% if session_status.capturing %}
@@ -77,7 +81,7 @@
     const T = {{ {"failed": _("Input failed ({status})"), "lost": _("Connection lost"),
                   "interrupted": _("Connection to the browser interrupted …")}|tojson }};
     const box = document.querySelector('.remote-screen'), img = box.querySelector('img');
-    const state = document.querySelector('.remote-state'), paused = box.querySelector('.remote-paused');
+    const state = document.querySelector('.remote-state'), paused = box.querySelector('.remote-paused'), lost = box.querySelector('.remote-lost');
     let pending = [], sending = false, wake = null, fails = 0, fastUntil = 0, lastInput = performance.now();
     const IDLE_MS = 120000;
     const KEYS = {Enter:1, Tab:1, Backspace:1, Delete:1, Escape:1, ArrowLeft:1, ArrowRight:1, ArrowUp:1,
@@ -139,8 +143,8 @@
           if (!r.ok) throw new Error(r.status);
           const url = URL.createObjectURL(await r.blob()), old = img.src;
           img.src = url; if (old.startsWith('blob:')) URL.revokeObjectURL(old);
-          fails = 0; if (state.textContent === T.lost || state.textContent === T.interrupted) state.textContent = '';
-        } catch (e) { fails++; state.textContent = T.interrupted; }
+          fails = 0; if (lost) lost.hidden = true; if (state.textContent === T.lost || state.textContent === T.interrupted) state.textContent = '';
+        } catch (e) { fails++; state.textContent = T.interrupted; if (lost && fails > 2) lost.hidden = false; }
         const pause = fails ? Math.min(1000 + fails * 1000, 8000) : performance.now() < fastUntil ? 250 : 1000;
         await new Promise(res => { wake = res; setTimeout(res, pause); });
       }

@@ -145,20 +145,21 @@
       <label class="flex cursor-pointer items-center gap-1.5"><input type="radio" name="role" value="seller" x-model="role" class="radio radio-primary radio-xs" checked>{{ _("I sell") }}</label>
       <label class="flex cursor-pointer items-center gap-1.5"><input type="radio" name="role" value="buyer" x-model="role" class="radio radio-primary radio-xs">{{ _("I buy") }}</label>
     </div>
-    <select name="platform" class="select select-sm w-full" aria-label="{{ _('Platform') }}">
+    {# every choice names itself (design 12-06: three unlabelled dropdowns) #}
+    <label class="select select-sm w-full"><span class="label">{{ _("Platform") }}</span><select name="platform" aria-label="{{ _('Platform') }}">
       {% for k, name in platforms.items() %}<option value="{{ k }}">{{ name }}</option>{% endfor %}
-    </select>
-    <select name="ad_id" x-show="role === 'seller'" :disabled="role !== 'seller'" class="select select-sm w-full" aria-label="{{ _('Ad') }}">
+    </select></label>
+    <label class="select select-sm w-full" x-show="role === 'seller'"><span class="label">{{ _("Ad") }}</span><select name="ad_id" :disabled="role !== 'seller'" aria-label="{{ _('Ad') }}">
       <option value="">{{ _("Own ad, entered by hand") }}</option>
       {% for a in ads %}<option value="{{ a.ad_id }}">{{ a.heading or a.ad_id }}</option>{% endfor %}
-    </select>
-    <select name="purchase_id" x-show="role === 'buyer'" x-cloak :disabled="role !== 'buyer'" class="select select-sm w-full" aria-label="{{ _('Purchase') }}">
+    </select></label>
+    <label class="select select-sm w-full" x-show="role === 'buyer'" x-cloak><span class="label">{{ _("Purchase") }}</span><select name="purchase_id" :disabled="role !== 'buyer'" aria-label="{{ _('Purchase') }}">
       <option value="">{{ _("Article entered by hand") }}</option>
       {% for p in purchases %}<option value="{{ p.id }}">{{ p.ad_title or p.ad_id }}</option>{% endfor %}
-    </select>
-    <select name="persona" class="select select-sm w-full" aria-label="{{ _('The other side') }}">
+    </select></label>
+    <label class="select select-sm w-full"><span class="label">{{ _("The other side") }}</span><select name="persona" aria-label="{{ _('The other side') }}">
       {% for k, (r, label, desc) in personas.items() %}<option value="{{ k }}" data-role="{{ r }}" x-show="role === '{{ r }}'" :disabled="role !== '{{ r }}'" title="{{ desc }}">{{ label }}</option>{% endfor %}
-    </select>
+    </select></label>
     <input name="title" class="input input-sm w-full" placeholder="{{ _('Name (optional)') }}">
     <div class="grid grid-cols-2 gap-1.5">
       <button class="btn btn-primary btn-sm">{{ ui.icon('plus', 14) }}{{ _("Start") }}</button>
@@ -174,7 +175,7 @@
       {% for r in ('seller', 'buyer') %}
       <div class="flex flex-wrap gap-1.5" x-show="role === '{{ r }}'"{% if r == 'buyer' %} x-cloak{% endif %}>
         {% for k, label in sim_templates(r) %}<button name="template" value="{{ k }}" formaction="/simulator/template" class="btn btn-xs rounded-full font-normal">{{ _(label) }}</button>{% endfor %}
-        <button name="template" value="all" formaction="/simulator/template" class="btn btn-xs btn-ghost rounded-full text-primary">{{ ui.icon('play', 12) }}{{ _("All of them") }}</button>
+        <button name="template" value="all" formaction="/simulator/template" class="btn btn-xs rounded-full">{{ ui.icon('play', 12) }}{{ _("Run all of them") }}</button>
       </div>
       {% endfor %}
     </div>

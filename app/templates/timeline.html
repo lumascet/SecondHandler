@@ -5,10 +5,10 @@
    run's entry; any filter lists every matching entry. Rows open their details (prompts, answers, requests) on click. #}
 {% block content %}
 {% call ui.head(_("Timeline"), _("What happened, for which ad, chat or search: Claude's prompts and answers, the requests to willhaben and the other sites, your actions, jobs and agent runs.")) %}
-  <a href="/settings/timeline" class="btn btn-ghost btn-sm">{{ ui.icon('settings', 16) }}{{ _("Retention") }}</a>
+  {% if cfg.record %}<a href="/settings/timeline" class="btn btn-ghost btn-sm">{{ ui.icon('settings', 16) }}{{ _("Retention") }}</a>{% endif %}
 {% endcall %}
 {% if not cfg.record %}
-<div class="mb-3 rounded-box border border-base-300 bg-base-100 px-4 py-3">{{ _("The timeline is switched off, so nothing new is recorded.") }} <a class="link link-primary" href="/settings/timeline">{{ _("Switch it on in Settings → Timeline") }}</a></div>
+<div class="mb-3 rounded-box border border-base-300 bg-base-100 px-4 py-3">{{ _("The timeline is switched off, so nothing new is recorded.") }} <a class="link link-primary no-underline" href="/settings/timeline">{{ _("Switch it on in Settings → Timeline") }}</a></div>
 {% endif %}
 <form method="get" action="/timeline" class="mb-3 flex flex-wrap items-center gap-2.5" id="tl-filters">
   {{ ui.seg(tabs) }}
@@ -16,9 +16,9 @@
   {% if filters.site %}<input type="hidden" name="site" value="{{ filters.site }}">{% endif %}
   {% for p, v in filters.ids.items() %}<input type="hidden" name="{{ p }}" value="{{ v }}">{% endfor %}
   {% if filters.job %}<input type="hidden" name="job" value="{{ filters.job }}">{% endif %}
-  <select name="range" aria-label="{{ _('Time range') }}" onchange="this.form.submit()" class="select select-sm w-auto bg-base-100">
+  <label class="select select-sm w-auto bg-base-100"><span class="label">{{ _("Time range") }}</span><select name="range" aria-label="{{ _('Time range') }}" onchange="this.form.submit()">
     {% for k, label in ranges %}<option value="{{ k }}" {% if k == filters.range %}selected{% endif %}>{{ label }}</option>{% endfor %}
-  </select>
+  </select></label>
   <label class="flex cursor-pointer items-center gap-1.5 text-[13px]"><input type="checkbox" name="errors" value="1" class="checkbox checkbox-sm" onchange="this.form.submit()" {% if filters.errors %}checked{% endif %}>{{ _("Errors only") }}</label>
   <input type="search" name="q" value="{{ filters.q }}" placeholder="{{ _('Search titles and errors') }}" aria-label="{{ _('Search') }}" class="input input-sm w-56 max-w-full bg-base-100">
 </form>

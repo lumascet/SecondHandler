@@ -990,9 +990,9 @@ def test_direct_search_is_the_second_mode(app_client):
 
 def test_nav_icons_and_kept_open_sections(app_client):
     page = app_client.get("/deals").text
-    nav = page[page.index('href="/agents"'):page.index('href="/agents"') + 600]
+    nav = page[page.index('href="/agents"'):page.index('href="/agents"') + 1200]
     assert 'M5 11l1.6-5.6' in nav                                                  # the detective for search agents
-    deals = page[page.index('href="/deals"'):page.index('href="/deals"') + 600]
+    deals = page[page.index('href="/deals"'):page.index('href="/deals"') + 1200]
     assert 'M21 21l-4.3-4.3' in deals                                              # the magnifier for the product search
     assert "sessionStorage" in page and "data-keep" in page
 

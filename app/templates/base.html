@@ -40,13 +40,13 @@
 {% macro is_current(href) -%}
   {{- 'page' if path == href or (href != '/' and path.startswith(href + '/')) or (href == '/new-ad' and path.startswith('/ad-')) else '' -}}
 {%- endmacro %}
-{% macro item(href, icon, label, count=0, key=none, act=none) -%}
+{% macro item(href, icon, label, count=0, key=none, act=none, short=none) -%}
   <a href="{{ href }}" title="{{ label }}" {% if is_current(href) %}aria-current="page"{% endif %}
-     class="relative flex h-11 w-full shrink-0 items-center gap-3 rounded-[10px] px-[13px] whitespace-nowrap text-base-content no-underline hover:bg-hover aria-[current=page]:bg-brand-soft aria-[current=page]:font-semibold aria-[current=page]:text-primary">
-    {{ ui.icon(icon) }}<span class="hidden min-w-0 flex-1 truncate rail-x:block">{{ label }}</span>
-    {% if count or key %}<span class="absolute top-1.5 left-[26px] min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-bold text-primary-content rail-x:static rail-x:min-w-[18px] rail-x:text-[11px] rail-x:leading-[18px]"{% if key %} data-nav-count="{{ key }}"{% endif %}{% if count %} data-count="{{ count }}"{% else %} hidden{% endif %}{% if act %} title="{{ _('Unread messages') }}"{% endif %}>{{ count or '' }}</span>{% endif %}
+     class="relative flex min-h-11 w-full shrink-0 flex-col items-center justify-center gap-0.5 rounded-[10px] px-0.5 py-1.5 text-base-content no-underline hover:bg-hover aria-[current=page]:bg-brand-soft aria-[current=page]:font-semibold aria-[current=page]:text-primary rail-x:h-11 rail-x:flex-row rail-x:justify-start rail-x:gap-3 rail-x:px-[13px] rail-x:py-0 rail-x:whitespace-nowrap">
+    {{ ui.icon(icon) }}<span class="block max-w-full truncate text-center text-[10px] leading-[1.15] rail-x:hidden">{{ short or label }}</span><span class="hidden min-w-0 flex-1 truncate rail-x:block">{{ label }}</span>
+    {% if count or key %}<span class="absolute top-0.5 left-[calc(50%+3px)] min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-bold text-primary-content rail-x:static rail-x:min-w-[18px] rail-x:text-[11px] rail-x:leading-[18px]"{% if key %} data-nav-count="{{ key }}"{% endif %}{% if count %} data-count="{{ count }}"{% else %} hidden{% endif %}{% if act %} title="{{ _('Unread messages') }}"{% endif %}>{{ count or '' }}</span>{% endif %}
     {# act = (count, key): a second badge, amber, under the first while collapsed – the chats that need me #}
-    {% if act %}<span class="absolute bottom-1 left-[26px] min-w-4 rounded-full bg-warning px-1 text-center text-[10px] leading-4 font-bold text-warning-content rail-x:static rail-x:min-w-[18px] rail-x:text-[11px] rail-x:leading-[18px]" data-nav-count="{{ act[1] }}" title="{{ _('Action needed') }}"{% if act[0] %} data-count="{{ act[0] }}"{% else %} hidden{% endif %}>{{ act[0] or '' }}</span>{% endif %}
+    {% if act %}<span class="absolute top-0.5 right-[calc(50%+3px)] min-w-4 rounded-full bg-warning px-1 text-center text-[10px] leading-4 font-bold text-warning-content rail-x:static rail-x:min-w-[18px] rail-x:text-[11px] rail-x:leading-[18px]" data-nav-count="{{ act[1] }}" title="{{ _('Action needed') }}"{% if act[0] %} data-count="{{ act[0] }}"{% else %} hidden{% endif %}>{{ act[0] or '' }}</span>{% endif %}
   </a>
 {%- endmacro %}
 {% set lim = wh_limiter() %}{% set used = wh_used() %}{% set budget = wh_budget() %}{% set sites = site_usage() %}
@@ -75,13 +75,13 @@
     <span class="hidden rail-x:inline">SecondHandler</span>
   </a>
   {{ item('/', 'home', _("Home")) }}
-  {{ item('/agents', 'detective', _("Search agents")) }}
+  {{ item('/agents', 'detective', _("Search agents"), short=_("Agents")) }}
   {{ item('/hits', 'target', _("Hits"), counts.get('hits', 0), 'hits') }}
-  {{ item('/deals', 'search', _("Product search")) }}
-  {{ item('/purchases', 'cart', _("Purchases"), counts.get('purchases', 0), 'purchases') }}
+  {{ item('/deals', 'search', _("Product search"), short=_("Search")) }}
+  {{ item('/purchases', 'cart', _("Purchases"), counts.get('purchases', 0), 'purchases', short=_("Buying")) }}
   {{ item('/chats', 'chat', _("Chats"), counts.get('chats', 0), 'chats', (counts.get('chats_action', 0), 'chats_action')) }}
-  {{ item('/myads', 'tag', _("My ads")) }}
-  {{ item('/new-ad', 'plus', _("New ad")) }}
+  {{ item('/myads', 'tag', _("My ads"), short=_("Ads")) }}
+  {{ item('/new-ad', 'plus', _("New ad"), short=_("New")) }}
   <div class="min-h-4 flex-1"></div>
 
   {# meters (expanded rail; phone: the "More" menu) / ring gauges (collapsed rail): Claude tokens, willhaben requests and
@@ -107,14 +107,14 @@
   {% endset %}
   <div class="mx-1.5 mb-1.5 hidden shrink-0 flex-col gap-2.5 rounded-[10px] border border-base-300 bg-base-200 px-2.5 pt-2.5 pb-2 rail-x:flex">{{ meters_html }}</div>
   {% if cu %}
-  <a href="/settings/claude" @click="pop($event, 'claude')" class="relative grid h-10 shrink-0 place-items-center text-muted rail-x:hidden"
+  <a href="/settings/claude" @click="pop($event, 'claude')" class="relative grid shrink-0 place-items-center gap-0.5 py-1 text-muted rail-x:hidden"
      title="{{ _('Claude usage in the last {n} days: {used} M of your {limit} M token limit (covered by the subscription)', n=cu.days, used='%.1f'|format(cu.used / 1e6), limit=(cu.limit / 1e6)|round|int) }}">
-    {{ ui.ring(cpct / 100, ctone) }}<span class="absolute inset-0 grid place-items-center text-base-content">{{ ui.icon('bot', 12, 2.5) }}</span>
+    <span class="relative grid place-items-center">{{ ui.ring(cpct / 100, ctone) }}<span class="absolute inset-0 grid place-items-center text-base-content">{{ ui.icon('bot', 12, 2.5) }}</span></span><span class="text-[10px] leading-none">Claude</span>
   </a>
   {% endif %}
-  <a href="/stats/requests" @click="pop($event, 'usage')" class="relative grid h-11 shrink-0 place-items-center text-muted rail-x:hidden"
+  <a href="/stats/requests" @click="pop($event, 'usage')" class="relative grid shrink-0 place-items-center gap-0.5 py-1 text-muted rail-x:hidden"
      title="{{ _('Requests in the last hour') }}:{% for s in meters.rows %} {{ s.name }} {{ s.used }}{% if s.budget %} / {{ s.budget }}{% endif %}{% if not loop.last %} ·{% endif %}{% endfor %}" data-usage-ring>
-    {{ ui.ring(all_pct / 100, {'full': 'bad', 'warn': 'warn'}.get(all_tone, 'ok')) }}<span class="absolute inset-0 grid place-items-center text-[9px] font-bold text-base-content">{{ all_used }}</span>
+    <span class="relative grid place-items-center">{{ ui.ring(all_pct / 100, {'full': 'bad', 'warn': 'warn'}.get(all_tone, 'ok')) }}<span class="absolute inset-0 grid place-items-center text-[9px] font-bold text-base-content">{{ all_used }}</span></span><span class="text-[10px] leading-none">{{ _("Requests") }}</span>
   </a>
 
   {# background jobs (app/services/jobs.py): what runs, what is queued, the last results – opens the jobs popover #}

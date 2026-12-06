@@ -46,9 +46,9 @@
   </div>
 
   <div class="flex shrink-0 items-center justify-center gap-6" data-swipe-buttons>
-    <button type="button" class="btn btn-circle btn-lg border-error text-error" data-swipe-btn="dislike" aria-label="{{ _('Discard') }}" title="{{ _('Discard') }} (←)">{{ ui.icon('x', 26, 2.5) }}</button>
-    <button type="button" class="btn btn-circle btn-lg border-warning text-warning" data-swipe-btn="super" aria-label="{{ _('Super like') }}" title="{{ _('Super like: you would buy it – saved') }} (↑)">{{ ui.icon('star', 24, 2.5) }}</button>
-    <button type="button" class="btn btn-circle btn-lg border-success text-success" data-swipe-btn="like" aria-label="{{ _('Like') }}" title="{{ _('Like: interesting, not to buy') }} (→)">{{ ui.icon('heart', 24, 2.5) }}</button>
+    <span class="flex flex-col items-center gap-1.5"><button type="button" class="btn btn-circle btn-lg border-error text-error" data-swipe-btn="dislike" aria-label="{{ _('Discard') }}" title="{{ _('Discard') }} (←)">{{ ui.icon('x', 26, 2.5) }}</button><span class="text-[12px] text-muted">{{ _("Discard") }}</span></span>
+    <span class="flex flex-col items-center gap-1.5"><button type="button" class="btn btn-circle btn-lg border-warning text-warning" data-swipe-btn="super" aria-label="{{ _('Super like') }}" title="{{ _('Super like: you would buy it – saved') }} (↑)">{{ ui.icon('star', 24, 2.5) }}</button><span class="text-[12px] text-muted">{{ _("Would buy") }}</span></span>
+    <span class="flex flex-col items-center gap-1.5"><button type="button" class="btn btn-circle btn-lg border-success text-success" data-swipe-btn="like" aria-label="{{ _('Like') }}" title="{{ _('Like: interesting, not to buy') }} (→)">{{ ui.icon('heart', 24, 2.5) }}</button><span class="text-[12px] text-muted">{{ _("Like") }}</span></span>
   </div>
   {# what the gestures mean, below the buttons: the card gets the height #}
   <p class="m-0 shrink-0 text-center text-[12.5px] text-muted max-sm:hidden" data-swipe-help>{{ _("Right: like (interesting, not to buy – only your taste is kept) · up: super like (you would buy it – saved) · left: discard. What you choose teaches the search agent – “Refine with my swipes” in its settings.") }}</p>
