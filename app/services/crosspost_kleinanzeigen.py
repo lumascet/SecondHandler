@@ -376,7 +376,8 @@ async def to_kleinanzeigen(ad_id: str, job: jobs.Job | None = None) -> str:
     now = utcnow().isoformat()
     cat = " > ".join(path)
     _set(ad_id, id=aid, url=kl.ad_url(aid), state="active", category=cat, at=now, checked=now, pending=None,
-         error=None, title=None, hidden_by=None, price=plan.price, price_note=plan.price_note, wh_price=plan.wh_price)
+         error=None, title=None, hidden_by=None, price=plan.price, price_note=plan.price_note, wh_price=plan.wh_price,
+         follows=True)
     return t("„{title}“ is on Kleinanzeigen: {path}", title=plan.title[:60], path=cat)
 
 
@@ -586,20 +587,57 @@ async def _sync_one(own: kl.OwnAds, ad_id: str, v: dict[str, Any], listed: list[
             my_ads.remove(ad_id)          # kept only for the copy (my_ads.remove)
         counts["deleted"] += 1
         return
-    shown = _listed_state(by_id[aid])
+    shown, was = _listed_state(by_id[aid]), v.get("state")
+    # The owner's reservation on Kleinanzeigen reserves willhaben only for a copy synced with this version before: a
+    # copy the app reserved before 12-21 and whose marker the renewal race lost looks just like one, and must not
+    # reserve the willhaben ad now as the owner's doing. Its first sync here records its state only.
+    follows = bool(v.get("follows"))
+    if not follows:
+        _set(ad_id, follows=True)
+    if row.pending_action:                         # willhaben is being changed right now: its job syncs after it
+        _set(ad_id, checked=now)
+        return
     why = crosspost.not_for_sale(row)
+    if follows and shown == "reserved" and was == "active" and v.get("hidden_by") != "app":
+        if not why and row.status == "active" and not row.sale_status:
+            await _reserve_on_willhaben(ad_id, row, aid)        # reserved on Kleinanzeigen: on willhaben too
+            _set(ad_id, state="reserved", hidden_by=None, reserved_wh=True, checked=now, error=None)
+            counts["to_willhaben"] += 1
+        else:
+            _set(ad_id, state="reserved", hidden_by=None, checked=now, error=None)
+        return
+    if follows and shown == "active" and was == "reserved" and v.get("reserved_wh"):
+        _set(ad_id, state="active", hidden_by=None, reserved_wh=None, checked=now, error=None)
+        if row.sale_status == "reserved" and not row.sale_conversation_id:
+            from app.services import sold
+            sold.unreserve(ad_id)                    # lifted on Kleinanzeigen: on willhaben too (a job; it syncs after)
+            counts["to_willhaben"] += 1
+        return
     if why and shown == "active":
         await own.reserve(aid)
         _set(ad_id, state="reserved", hidden_by="app", checked=now, error=None)
         counts["reserved"] += 1
-    elif not why and shown == "reserved" and v.get("hidden_by") == "app":
+    elif not why and shown == "reserved" and (v.get("hidden_by") == "app" or v.get("reserved_wh")):
+        # for sale on willhaben again: a copy the app reserved, or whose reservation the app carried to willhaben
+        # and the owner lifted there, is shown again
         await own.activate(aid)
-        _set(ad_id, state="active", hidden_by=None, checked=now, error=None)
+        _set(ad_id, state="active", hidden_by=None, reserved_wh=None, checked=now, error=None)
         counts["activated"] += 1
-    elif shown in ("active", "reserved") and shown != v.get("state"):
+    elif shown in ("active", "reserved") and shown != was:
         _set(ad_id, state=shown, hidden_by=None, checked=now, error=None)     # the owner did it on Kleinanzeigen
     else:
         _set(ad_id, checked=now)
+
+
+async def _reserve_on_willhaben(ad_id: str, row: MyAd, aid: str) -> None:
+    """The copy was reserved on Kleinanzeigen by the owner: the ad is reserved here and, as a job, on willhaben (the
+    Vinted item follows), with a push – as a reservation on Vinted does (crosspost.sync)."""
+    from app.services import sold
+    from app.services.notify import notify
+    sold.reserve(ad_id, None)
+    await notify("paylivery", t("Reserved on Kleinanzeigen"),
+                 t("{title}: reserved on Kleinanzeigen – reserved on willhaben too", title=row.heading or ad_id),
+                 url=kl.ad_url(aid), image=row.image_url, data={"ad_id": ad_id})
 
 
 async def sync(only: list[str] | None = None) -> dict[str, int]:
@@ -609,7 +647,8 @@ async def sync(only: list[str] | None = None) -> dict[str, int]:
     tracked = _tracked(only)
     if not tracked or site_accounts.state(PLATFORM)["logged_in"] is False:
         return {}
-    counts = {"linked": 0, "reserved": 0, "activated": 0, "deleted": 0, "gone": 0, "failed": 0}
+    counts = {"linked": 0, "reserved": 0, "activated": 0, "deleted": 0, "to_willhaben": 0, "gone": 0,
+              "failed": 0}
     try:
         async with kl.OwnAds() as own:
             listed = await own.list()

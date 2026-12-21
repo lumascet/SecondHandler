@@ -107,3 +107,63 @@ async def test_a_piece_sold_with_more_left_keeps_the_copy(monkeypatch, tmp_path)
     FakeOwnAds.listed = [{"id": "9001", "state": "active", "title": "x"}]
     assert (await ka.sync())["reserved"] == 1
     assert ("delete", "9001") not in FakeOwnAds.done
+
+
+# ------------------------------------------------------------------ reserved on Kleinanzeigen
+def _willhaben_steps(monkeypatch):
+    from app.services import notify as notify_mod, sold
+    steps, pushes = [], []
+
+    def enqueue_willhaben(ad_id, kind, *, undo=False, reason_id=None):
+        steps.append((ad_id, kind, undo))
+        return True
+
+    async def notify(kind, title, message, **kw):
+        pushes.append(message)
+
+    monkeypatch.setattr(sold, "enqueue_willhaben", enqueue_willhaben)
+    monkeypatch.setattr(notify_mod, "notify", notify)
+    return steps, pushes
+
+
+async def test_a_reservation_on_kleinanzeigen_reserves_willhaben_and_lifting_it_lifts_it(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    steps, pushes = _willhaben_steps(monkeypatch)
+    _set_ka(id="9001", state="active", follows=True)
+    FakeOwnAds.listed = [{"id": "9001", "state": "reserved", "title": "x"}]
+    assert (await ka.sync())["to_willhaben"] == 1
+    assert steps == [("601", "reserved", False)] and pushes and FakeOwnAds.done == []
+    with session() as db:
+        assert db.get(MyAd, "601").sale_status == "reserved"
+    assert _ka()["reserved_wh"] is True and _ka()["state"] == "reserved"
+    with session() as db:                              # the willhaben job did its part
+        db.get(MyAd, "601").status = "reserved"
+        db.commit()
+    assert await ka.sync() == {}                       # nothing twice, and the copy is not touched
+    FakeOwnAds.listed = [{"id": "9001", "state": "active", "title": "x"}]    # the owner lifts it on Kleinanzeigen
+    assert (await ka.sync())["to_willhaben"] == 1
+    assert steps[-1] == ("601", "reserved", True) and FakeOwnAds.done == []   # never reserved again by the app
+    with session() as db:
+        assert db.get(MyAd, "601").sale_status is None
+    assert not _ka().get("reserved_wh")
+
+
+async def test_a_reservation_lifted_on_willhaben_activates_the_copy(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    _willhaben_steps(monkeypatch)
+    _set_ka(id="9001", state="reserved", follows=True, reserved_wh=True)
+    FakeOwnAds.listed = [{"id": "9001", "state": "reserved", "title": "x"}]
+    assert (await ka.sync())["activated"] == 1                # willhaben is for sale (the owner lifted it there)
+    assert FakeOwnAds.done == [("activate", "9001")] and not _ka().get("reserved_wh")
+
+
+async def test_the_first_sync_after_the_update_reserves_nothing_on_willhaben(monkeypatch, tmp_path):
+    """A copy left reserved by the app before (12-21) without its marker: recorded, willhaben untouched."""
+    _setup(monkeypatch, tmp_path)
+    steps, _ = _willhaben_steps(monkeypatch)
+    _set_ka(id="9001", state="active")
+    FakeOwnAds.listed = [{"id": "9001", "state": "reserved", "title": "x"}]
+    await ka.sync()
+    assert steps == [] and _ka()["state"] == "reserved" and _ka()["follows"] is True
+    with session() as db:
+        assert db.get(MyAd, "601").sale_status is None

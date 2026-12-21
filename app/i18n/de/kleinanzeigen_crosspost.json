@@ -57,5 +57,6 @@
  "How the item is offered for shipping on Kleinanzeigen": "Wie der Artikel auf Kleinanzeigen zum Versand angeboten wird",
  "Own shipping": "Eigener Versand",
  "Kleinanzeigen shipping": "Kleinanzeigen-Versand",
- "The shipping amount is not a price": "Der Versandbetrag ist kein Preis"
+ "The shipping amount is not a price": "Der Versandbetrag ist kein Preis",
+ "{title}: reserved on Kleinanzeigen – reserved on willhaben too": "{title}: auf Kleinanzeigen reserviert – auch auf willhaben reserviert"
 }
