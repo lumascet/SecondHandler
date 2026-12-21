@@ -808,3 +808,67 @@ def test_the_settings_card_saves_mode_and_amounts():
         assert get_setting("kleinanzeigen_ship_small") == "5.50"         # not a price: nothing saved
         page = c.get("/settings/kleinanzeigen").text
         assert 'name="ship_small" value="5,50"' in page and 'value="pickup" selected' in page
+
+
+# ------------------------------------------------------------------ a renewed willhaben ad (new id): one listing
+async def test_a_renewed_ad_in_review_keeps_its_copy_on_kleinanzeigen_online(monkeypatch, tmp_path):
+    """12-21: a renewed ad (new id) is "Passiv" while willhaben reviews it. It took the old ad's publishing date along,
+    so it counted as deactivated long ago and the copy on Kleinanzeigen was reserved. A renewal is a fresh start."""
+    from datetime import timedelta
+    from app.db import utcnow
+    _setup(monkeypatch, tmp_path)
+    _set_ka(id="9001", state="active")
+    with session() as db:
+        db.get(MyAd, "601").published_at = utcnow() - timedelta(days=40)
+        db.commit()
+    my_ads._move_to_new_id("601", "602")
+    with session() as db:
+        new = db.get(MyAd, "602")
+        new.status = "Passiv"                          # as the account import shows it during willhaben's review
+        db.add(new)
+        db.commit()
+    FakeOwnAds.listed = [{"id": "9001", "state": "active", "title": "x"}]
+    assert await ka.sync() == {} and FakeOwnAds.done == []
+    assert _ka("602")["state"] == "active" and _ka("602")["id"] == "9001"
+    assert "602" in my_ads.in_review()                 # and the review check looks at it until it is online
+
+
+async def test_a_step_finishing_after_the_renewal_lands_on_the_new_ad(monkeypatch, tmp_path):
+    """A sync or reserve job that started on the old id and finishes after the renewal moved the link: what it learnt
+    belongs to the live ad – else the new ad forgets that the app reserved the copy and never activates it again."""
+    _setup(monkeypatch, tmp_path)
+    _set_ka(id="9001", state="active")
+    my_ads._move_to_new_id("601", "602")
+    ka._set("601", state="reserved", hidden_by="app")
+    with session() as db:
+        assert db.get(MyAd, "601").kleinanzeigen is None
+    assert _ka("602")["state"] == "reserved" and _ka("602")["hidden_by"] == "app"
+    FakeOwnAds.listed = [{"id": "9001", "state": "reserved", "title": "x"}]
+    assert (await ka.sync())["activated"] == 1 and FakeOwnAds.done == [("activate", "9001")]
+
+
+async def test_a_sync_never_acts_for_an_ad_renewed_meanwhile(monkeypatch, tmp_path):
+    """The sync reads its ads first: one renewed while it runs is the new row's business (expired old row: no reserve)."""
+    _setup(monkeypatch, tmp_path)
+    _set_ka(id="9001", state="active")
+    tracked = ka._tracked()
+    with session() as db:
+        db.get(MyAd, "601").status = "expired"
+        db.commit()
+    my_ads._move_to_new_id("601", "602")
+    counts = {"linked": 0, "reserved": 0, "activated": 0, "gone": 0, "failed": 0}
+    listed = [{"id": "9001", "state": "active", "title": "x"}]
+    async with kl.OwnAds() as own:
+        await ka._sync_one(own, "601", tracked["601"], listed, {"9001": listed[0]}, counts)
+    assert FakeOwnAds.done == [] and counts["reserved"] == 0 and _ka("602")["state"] == "active"
+    with session() as db:
+        assert db.get(MyAd, "601").kleinanzeigen is None              # nothing written back onto the old row
+
+
+async def test_a_renewal_makes_the_other_sites_follow_at_once(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    _set_ka(id="9001", state="reserved", hidden_by="app")
+    followed = []
+    monkeypatch.setattr(ka, "schedule_sync", lambda ad_id: followed.append(ad_id))
+    my_ads._move_to_new_id("601", "602")
+    assert followed == ["602"]

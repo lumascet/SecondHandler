@@ -41,7 +41,7 @@ from typing import Any, Awaitable, Callable
 
 from sqlmodel import col, select
 
-from app.db import AdDraft, MyAd, get_setting, session, utcnow
+from app.db import AdDraft, MyAd, current_ad, get_setting, session, utcnow
 from app.i18n import t
 from app.llm.base import get_backend
 from app.platforms import condition
@@ -79,8 +79,10 @@ def _ka(row: MyAd | None) -> dict[str, Any]:
 
 
 def _set(ad_id: str, **fields: Any) -> None:
+    """Write onto the ad's record – on the live copy of a renewed ad: a step that started on the old id and ends after
+    the renewal moved the link (my_ads._move_to_new_id) must not leave its result on the old row."""
     with session() as db:
-        row = db.get(MyAd, str(ad_id))
+        row = current_ad(db, str(ad_id))
         if row is not None:
             row.kleinanzeigen = {**(row.kleinanzeigen or {}), **fields}
             db.add(row)
@@ -89,7 +91,7 @@ def _set(ad_id: str, **fields: Any) -> None:
 
 def _unset(ad_id: str) -> None:
     with session() as db:
-        row = db.get(MyAd, str(ad_id))
+        row = current_ad(db, str(ad_id))
         if row is not None:
             row.kleinanzeigen = None
             db.add(row)
@@ -529,6 +531,9 @@ MISSING_SYNCS = 2
 async def _sync_one(own: kl.OwnAds, ad_id: str, v: dict[str, Any], listed: list[dict[str, str]],
                     by_id: dict[str, dict[str, str]], counts: dict[str, int]) -> None:
     now = utcnow().isoformat()
+    row = _row(ad_id)
+    if row is None or row.replaced_by:                  # renewed while the sync ran: the new row carries the link
+        return
     if not v.get("id"):                                 # "check": the posting may be live under its title
         title = kl.norm_label(v.get("title"))
         taken = _linked_elsewhere(ad_id)
@@ -543,9 +548,6 @@ async def _sync_one(own: kl.OwnAds, ad_id: str, v: dict[str, Any], listed: list[
                                 n=len(same)), checked=now)
         return
     aid = str(v["id"])
-    row = _row(ad_id)
-    if row is None:
-        return
     if aid not in by_id:
         if not listed:                                  # an empty list is no answer: nothing is taken for gone
             return

@@ -1059,7 +1059,7 @@ def _move_to_new_id(old_id: str, new_id: str) -> MyAd:
     """A republished ad has a new willhaben id: copy the per-ad settings over. The old row stays (marked
     replaced, auto-renew off) because buyer chats keep pointing at the old id and still need its auto-reply
     settings."""
-    keep = ("heading", "image_url", "auto_renew", "auto_reply", "auto_reply_instructions", "published_at", "min_price",
+    keep = ("heading", "image_url", "auto_renew", "auto_reply", "auto_reply_instructions", "min_price",
             "parcel", "quantity", "vinted", "kleinanzeigen")
     with session() as db:
         old = db.get(MyAd, old_id)
@@ -1070,6 +1070,10 @@ def _move_to_new_id(old_id: str, new_id: str) -> MyAd:
         old.vinted = None                 # the Vinted item follows the live copy (services/crosspost.sync)
         old.kleinanzeigen = None          # ... and so does the Kleinanzeigen copy (no second posting of the ad)
         new.url, new.status = f"https://www.willhaben.at/iad/object?adId={new_id}", "active"
+        # a fresh start: willhaben reviews the new copy ("Passiv" for a while). With the old ad's date it counted as
+        # deactivated long ago and its copies on Vinted and Kleinanzeigen were hidden (12-21); the review check
+        # (in_review) looks at it until it is online. The account import puts willhaben's own date once it has one.
+        new.published_at = new.published_at or utcnow()
         new.last_action = t("republished (was {id})", id=old_id)
         old.replaced_by, old.auto_renew, old.status = new_id, False, "replaced"
         db.add(new)
@@ -1077,6 +1081,7 @@ def _move_to_new_id(old_id: str, new_id: str) -> MyAd:
         db.commit()
         db.refresh(new)
     log.info("ad %s republished as %s", old_id, new_id)
+    _sites_follow([new_id])          # a copy the app hid while the old ad was expired is shown again right away
     return new
 
 
@@ -1361,6 +1366,8 @@ async def review_check_job() -> None:
         crosspost.schedule_sync_many(online)
         from app.services import crosspost_kleinanzeigen
         crosspost_kleinanzeigen.review_done(online)     # "also on Kleinanzeigen" waited for this
+        for ad_id in online:                            # a renewed ad's copy there follows it (no-op without one)
+            crosspost_kleinanzeigen.schedule_sync(ad_id)
 
 
 def start_update(label: str | None = None) -> jobs.Job:

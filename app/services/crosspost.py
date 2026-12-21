@@ -24,7 +24,7 @@ from typing import Any
 
 from sqlmodel import col, select
 
-from app.db import MyAd, session, utcnow
+from app.db import MyAd, current_ad, session, utcnow
 from app.i18n import t
 from app.llm.base import get_backend
 from app.platforms import vinted_listing as vl
@@ -138,8 +138,9 @@ async def choose_colors(colors: list[dict[str, Any]], about: str) -> list[int]:
 
 
 def _set(ad_id: str, **fields: Any) -> None:
+    """On the live copy of a renewed ad (the link moved there, my_ads._move_to_new_id), never back on the old row."""
     with session() as db:
-        row = db.get(MyAd, ad_id)
+        row = current_ad(db, ad_id)
         if row is not None:
             row.vinted = {**(row.vinted or {}), **fields}
             db.add(row)
