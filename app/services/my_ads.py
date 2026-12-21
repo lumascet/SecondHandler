@@ -404,6 +404,26 @@ def _sites_follow(ad_ids: list[str]) -> None:
 _vinted_follows = _sites_follow               # the name the callers used before (sold.py, the lists)
 
 
+def off_after_other_site(ad_id: str, message: str) -> bool:
+    """Sold or deleted on another site (Kleinanzeigen, Vinted): the willhaben ad goes offline – deactivated, which
+    can be undone ("Activate"), as a background job; its other copies follow it. Only an ad that is for sale here
+    (active, no sale recorded, nothing else under way). `message`: the line on the ad and in the push."""
+    with session() as db:
+        row = db.get(MyAd, str(ad_id))
+        if row is None or row.replaced_by or row.status != "active" or row.sale_status or row.pending_action:
+            return False
+        row.last_action = message
+        title, image = row.heading or ad_id, row.image_url
+        db.add(row)
+        db.commit()
+    if not enqueue("deactivate", [str(ad_id)]):
+        return False
+    from app.services.notify import notify_later
+    notify_later("ad_expired", t("Taken offline on willhaben"), f"{title}: {message}", image=image,
+                 data={"ad_id": str(ad_id)})
+    return True
+
+
 def _clear_pending(ad_ids: list[str]) -> None:
     _sites_follow(ad_ids)
     with session() as db:

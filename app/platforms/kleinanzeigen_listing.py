@@ -27,7 +27,7 @@ publishing_form.py, publishing_submission.py, published_ads.py, delete_flow.py, 
             real estate): a failure here, only free private ads are posted. Success is the redirect to
             /p-anzeige-aufgeben-bestaetigung.html?adId=<id>. A captcha iframe before the final click stops everything.
             After the final click there is never a retry: the ad may be live already (Uncertain).
-  own ads   GET /m-meine-anzeigen-verwalten.json?sort=DEFAULT&pageNum=N -> {"ads": [{id, state, title}], "paging":
+  own ads   GET /m-meine-anzeigen-verwalten.json?sort=DEFAULT&pageNum=N -> {"ads": [{id, state, title, endDate}], "paging":
             {pageNum, last, next, numFound}} ('paused' is a reserved ad). Reserve / activate: the buttons with the text
             "Reservieren" / "Aktivieren" in li[data-adid=<id>] of /m-meine-anzeigen.html. Delete: POST
             /m-anzeigen-loeschen.json?ids=<id> with the CSRF token in x-csrf-token (200 deleted, 404 already gone).
@@ -314,9 +314,19 @@ def parse_own_ads(data: dict[str, Any] | None) -> list[dict[str, str]]:
         if not isinstance(ad, dict) or ad.get("id") is None:
             continue
         state = str(ad.get("state") or "").lower()
-        out.append({"id": str(ad["id"]), "state": {"paused": "reserved"}.get(state, state or "unknown"),
-                    "title": str(ad.get("title") or "")})
+        item = {"id": str(ad["id"]), "state": {"paused": "reserved"}.get(state, state or "unknown"),
+                "title": str(ad.get("title") or "")}
+        if end := _end_date(ad.get("endDate")):
+            item["ends"] = end
+        out.append(item)
     return out
+
+
+def _end_date(value: Any) -> str | None:
+    """The own-ads JSON's endDate ("05.10.2026", kleinanzeigen-bot status_sync.py) as an ISO date; None when absent or
+    unreadable."""
+    m = re.fullmatch(r"\s*(\d{1,2})\.(\d{1,2})\.(\d{4})\s*", str(value or ""))
+    return f"{m.group(3)}-{int(m.group(2)):02d}-{int(m.group(1)):02d}" if m else None
 
 
 def norm_label(text: str | None) -> str:

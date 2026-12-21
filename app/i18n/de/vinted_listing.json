@@ -93,5 +93,7 @@
  "{n} not reachable": "{n} nicht erreichbar",
  "Check availability of {n} hits": "Verfügbarkeit von {n} Treffern prüfen",
  "Read every hit shown again from its site: still online, reserved, sold or gone (up to 100, in the background)": "Jeden angezeigten Treffer neu von seiner Seite lesen: noch online, reserviert, verkauft oder weg (bis zu 100, im Hintergrund)",
- "Check availability": "Verfügbarkeit prüfen"
+ "Check availability": "Verfügbarkeit prüfen",
+ "sold on Vinted – deactivated on willhaben": "auf Vinted verkauft – auf willhaben deaktiviert",
+ "deleted on Vinted – deactivated on willhaben": "auf Vinted gelöscht – auf willhaben deaktiviert"
 }

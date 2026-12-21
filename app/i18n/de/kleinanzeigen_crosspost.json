@@ -58,5 +58,6 @@
  "Own shipping": "Eigener Versand",
  "Kleinanzeigen shipping": "Kleinanzeigen-Versand",
  "The shipping amount is not a price": "Der Versandbetrag ist kein Preis",
- "{title}: reserved on Kleinanzeigen – reserved on willhaben too": "{title}: auf Kleinanzeigen reserviert – auch auf willhaben reserviert"
+ "{title}: reserved on Kleinanzeigen – reserved on willhaben too": "{title}: auf Kleinanzeigen reserviert – auch auf willhaben reserviert",
+ "deleted on Kleinanzeigen (sold there?) – deactivated on willhaben": "auf Kleinanzeigen gelöscht (dort verkauft?) – auf willhaben deaktiviert"
 }

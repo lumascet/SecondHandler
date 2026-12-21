@@ -167,3 +167,56 @@ async def test_the_first_sync_after_the_update_reserves_nothing_on_willhaben(mon
     assert steps == [] and _ka()["state"] == "reserved" and _ka()["follows"] is True
     with session() as db:
         assert db.get(MyAd, "601").sale_status is None
+
+
+# ------------------------------------------------------------------ deleted (sold) elsewhere: offline on willhaben
+def _deactivations(monkeypatch):
+    from app.services import notify as notify_mod
+    queued = []
+
+    def enqueue(action, ad_ids):
+        queued.append((action, list(ad_ids)))
+        return len(ad_ids)
+
+    async def notify(*a, **kw):
+        return None
+
+    monkeypatch.setattr(my_ads, "enqueue", enqueue)
+    monkeypatch.setattr(notify_mod, "notify", notify)
+    return queued
+
+
+async def test_a_copy_deleted_on_kleinanzeigen_takes_the_willhaben_ad_offline(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    queued = _deactivations(monkeypatch)
+    _set_ka(id="9001", state="active", follows=True, at=utcnow().isoformat(),
+            ends=(utcnow() + timedelta(days=50)).date().isoformat())
+    FakeOwnAds.listed = [{"id": "9002", "state": "active", "title": "other"}]
+    await ka.sync()
+    assert (await ka.sync())["to_willhaben"] == 1                 # missing twice in a row, far from its end
+    assert queued == [("deactivate", ["601"])] and _ka()["state"] == "gone"
+    with session() as db:
+        assert "Kleinanzeigen" in db.get(MyAd, "601").last_action
+
+
+async def test_a_copy_that_ran_out_on_kleinanzeigen_leaves_willhaben_online(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    queued = _deactivations(monkeypatch)
+    _set_ka(id="9001", state="active", follows=True, at=(utcnow() - timedelta(days=60)).isoformat())
+    FakeOwnAds.listed = [{"id": "9002", "state": "active", "title": "other"}]
+    await ka.sync()
+    assert (await ka.sync())["gone"] == 1 and queued == []
+
+
+def test_the_own_ads_list_reads_the_end_date():
+    from app.platforms import kleinanzeigen_listing as kl
+    ads = kl.parse_own_ads({"ads": [{"id": 1, "state": "active", "title": "a", "endDate": "05.10.2026"},
+                                    {"id": 2, "state": "paused", "title": "b"}]})
+    assert ads[0]["ends"] == "2026-10-05" and "ends" not in ads[1] and ads[1]["state"] == "reserved"
+
+
+def test_a_sold_ad_is_not_taken_offline_again():
+    with session() as db:
+        db.add(MyAd(ad_id="700", heading="x", status="active", sale_status="sold"))
+        db.commit()
+    assert my_ads.off_after_other_site("700", "m") is False

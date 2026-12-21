@@ -529,6 +529,34 @@ def _linked_elsewhere(ad_id: str) -> set[str]:
 
 # an ad missing from the own-ads list is "gone" only when it was missing on this many syncs in a row
 MISSING_SYNCS = 2
+# a free ad on Kleinanzeigen runs this long; a copy missing near its end ran out rather than being deleted
+RUNTIME = timedelta(days=60)
+RAN_OUT_MARGIN = timedelta(days=2)
+
+
+def _ran_out(v: dict[str, Any]) -> bool:
+    """The missing copy most likely ran out on Kleinanzeigen (its end date, else its posting date + RUNTIME, is near or
+    past), so it was not deleted by the owner: the willhaben ad stays online. Unknown dates count as run out – a live
+    willhaben ad is never taken offline on a guess."""
+    from datetime import date, datetime
+    today = utcnow().date()
+    if v.get("ends"):
+        try:
+            return date.fromisoformat(v["ends"]) - today <= RAN_OUT_MARGIN
+        except ValueError:
+            return True
+    try:
+        at = datetime.fromisoformat(v.get("at") or "")
+    except ValueError:
+        return True
+    return (at + RUNTIME).date() - today <= RAN_OUT_MARGIN
+
+
+def _off_on_willhaben(ad_id: str) -> bool:
+    from app.services import my_ads
+    return my_ads.off_after_other_site(ad_id, t("deleted on Kleinanzeigen (sold there?) – deactivated on willhaben"))
+
+
 # a sale is undone within this time without the copy lost: until then it is only reserved there
 DELETE_AFTER = timedelta(hours=1)
 
@@ -576,9 +604,11 @@ async def _sync_one(own: kl.OwnAds, ad_id: str, v: dict[str, Any], listed: list[
             return
         _set(ad_id, state="gone", missing=0, checked=now, error=None)
         counts["gone"] += 1
+        if not _ran_out(v) and _off_on_willhaben(ad_id):
+            counts["to_willhaben"] += 1     # deleted there (Kleinanzeigen shows a sale only as a deletion): offline here
         return
-    if v.get("missing"):
-        _set(ad_id, missing=0)
+    if v.get("missing") or (by_id[aid].get("ends") and by_id[aid]["ends"] != v.get("ends")):
+        _set(ad_id, missing=0, ends=by_id[aid].get("ends") or v.get("ends"))
     if _sold_for_good(row):              # sold or deleted on willhaben: the copy goes (12-21, the owner's choice)
         await own.delete(aid)            # False: it was gone already, the same result
         _unset(ad_id)
