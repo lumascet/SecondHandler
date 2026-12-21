@@ -220,3 +220,74 @@ def test_a_sold_ad_is_not_taken_offline_again():
         db.add(MyAd(ad_id="700", heading="x", status="active", sale_status="sold"))
         db.commit()
     assert my_ads.off_after_other_site("700", "m") is False
+
+
+# ------------------------------------------------------------------ title, text and price follow willhaben
+class FakeEdit:
+    text = "i5, 16 GB\n\nVersand aus Österreich nach Absprache möglich."
+    saved: list = []
+
+    def __init__(self, ad_id):
+        self.ad_id = ad_id
+
+    async def __aenter__(self):
+        return self
+
+    async def __aexit__(self, *exc):
+        return None
+
+    async def current(self):
+        return "Lenovo ThinkPad T14 i5", FakeEdit.text, 120.0
+
+    async def save(self, title, description, price):
+        FakeEdit.saved.append((self.ad_id, title, description, price))
+
+
+def _content(monkeypatch, wh):
+    from app.platforms import kleinanzeigen_listing as kl
+    from app.services import crosspost
+    box = {"wh": wh}
+
+    async def content(ad_id):
+        return box["wh"]
+
+    monkeypatch.setattr(crosspost, "_willhaben_content", content)
+    monkeypatch.setattr(kl, "Edit", FakeEdit)
+    FakeEdit.saved = []
+    return box
+
+
+async def test_a_change_on_willhaben_reaches_the_copy_once(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    box = _content(monkeypatch, ("Lenovo ThinkPad T14 i5", "i5, 16 GB", 120.0))
+    _set_ka(id="9001", state="active", follows=True, price=120.0, wh_price=120.0)
+    FakeOwnAds.listed = [{"id": "9001", "state": "active", "title": "x"}]
+    assert await ka.sync() == {} and FakeEdit.saved == []          # the first time: recorded only
+    box["wh"] = ("Lenovo ThinkPad T14 i5 – neuer Akku", "i5, 16 GB, neuer Akku", 100.0)
+    assert (await ka.sync())["updated"] == 1
+    assert FakeEdit.saved == [("9001", "Lenovo ThinkPad T14 i5 – neuer Akku",
+                               "i5, 16 GB, neuer Akku\n\nVersand aus Österreich nach Absprache möglich.", 100.0)]
+    assert _ka()["price"] == 100.0 and _ka()["wh_price"] == 100.0
+    assert await ka.sync() == {} and len(FakeEdit.saved) == 1      # nothing twice
+
+
+async def test_an_analysed_price_moves_by_the_same_ratio_and_a_typed_one_stays(monkeypatch, tmp_path):
+    assert ka._carried_price(100.0, {"price": 90.0, "wh_price": 120.0}, False, None) == 75.0
+    assert ka._carried_price(100.0, {"price": 90.0, "wh_price": 120.0}, True, None) == 90.0
+    assert ka._carried_price(0, {"price": 90.0, "wh_price": 120.0}, False, None) == 0.0
+    assert ka._carried_price(100.0, {"price": 120.0, "wh_price": 120.0}, False, None) == 100.0
+
+
+async def test_a_reserved_copy_is_not_edited(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    _content(monkeypatch, ("Neuer Titel für das Gerät", "Text", 99.0))
+    _set_ka(id="9001", state="reserved", follows=True, synced_wh="old")
+    FakeOwnAds.listed = [{"id": "9001", "state": "reserved", "title": "x"}]
+    await ka.sync()
+    assert FakeEdit.saved == []
+
+
+def test_the_shipping_note_is_found_at_the_end_of_the_text():
+    from app.platforms import kleinanzeigen_listing as kl
+    assert kl.ship_note_of("a\n\nVersand aus Österreich möglich: 7,50 €.") == "Versand aus Österreich möglich: 7,50 €."
+    assert kl.ship_note_of("nur Abholung") is None

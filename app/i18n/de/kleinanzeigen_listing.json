@@ -20,5 +20,6 @@
  "ad {id} has no '{text}' button": "Anzeige {id} hat keinen Button „{text}“",
  "Kleinanzeigen did not take the change of ad {id}": "Kleinanzeigen hat die Änderung an Anzeige {id} nicht übernommen",
  "the own ads run past {n} pages: the list is not complete": "die eigenen Anzeigen reichen über {n} Seiten: die Liste ist nicht vollständig",
- "Kleinanzeigen's own ads list was not readable": "Die Liste der eigenen Anzeigen bei Kleinanzeigen war nicht lesbar"
+ "Kleinanzeigen's own ads list was not readable": "Die Liste der eigenen Anzeigen bei Kleinanzeigen war nicht lesbar",
+ "Kleinanzeigen showed no edit form for ad {id}": "Kleinanzeigen hat kein Bearbeitungsformular für Anzeige {id} gezeigt"
 }

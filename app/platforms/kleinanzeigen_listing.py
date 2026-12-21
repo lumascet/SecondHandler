@@ -760,6 +760,78 @@ class Upload(_Tab):
         return "; ".join(x for x in texts if x)[:300]
 
 
+EDIT_URL = f"{ORIGIN}/p-anzeige-bearbeiten.html"
+EDIT_SUBMIT = ("Änderungen speichern", "Anzeige speichern")     # kleinanzeigen-bot publishing_submission.py
+EDIT_SUCCESS = "EditAdSuccess"                                 # window.pageType after a saved edit (the bot)
+SHIP_NOTE_START = "Versand aus Österreich"                       # shipping_note(): the text's own-shipping note
+
+
+def ship_note_of(text: str | None) -> str | None:
+    """The own-shipping note at the end of a copy's text (shipping_note()), kept when the text is changed."""
+    last = str(text or "").rstrip().rsplit("\n\n", 1)[-1].strip()
+    return last if last.startswith(SHIP_NOTE_START) else None
+
+
+class Edit(Upload):
+    """The edit form of a posted ad (p-anzeige-bearbeiten.html?adId=…, the bot's MODIFY update): its title, text and
+    price read and changed, nothing else touched. Saving an edit can be repeated safely (it changes the same ad), so
+    every failure is a ListingError. UNVERIFIED LIVE like the rest: the fields are the posting form's ids, the save
+    button and the success marker are the bot's."""
+
+    def __init__(self, ad_id: str) -> None:
+        super().__init__()
+        if not str(ad_id).isdigit():
+            raise ListingError(t("the ad id is not a number"))
+        self.ad_id = str(ad_id)
+        self.url = f"{EDIT_URL}?adId={self.ad_id}"
+
+    async def _after_open(self) -> None:
+        await self._decline_consent()
+        try:
+            await self.page.locator("#ad-title").first.wait_for(timeout=10000)
+        except Exception as e:  # noqa: BLE001 - not the edit form (gone, another account)
+            raise ListingError(t("Kleinanzeigen showed no edit form for ad {id}", id=self.ad_id)) from e
+
+    async def current(self) -> tuple[str, str, float | None]:
+        """Title, text and price as the form has them now."""
+        title = await self.page.locator("#ad-title").input_value()
+        text = await self.page.locator("#ad-description").input_value()
+        amount = None
+        if await self._visible("#ad-price-amount"):
+            amount = _price(await self.page.locator("#ad-price-amount").input_value())
+        return title.strip(), text, amount
+
+    async def save(self, title: str, description: str, price: float | None) -> None:
+        """Text, price, then the title (last: a re-render clears it otherwise), then "Änderungen speichern"; done when
+        the site shows its success page for this ad."""
+        if len(title) > TITLE_MAX:
+            raise ListingError(t("Kleinanzeigen title is longer than {n} characters", n=TITLE_MAX))
+        await self.page.locator("#ad-description").fill(description)
+        await self.set_price("FIXED" if price else "GIVE_AWAY", price)
+        await self.page.locator("#ad-title").fill(title)
+        await self.page.wait_for_timeout(300)
+        if await self.captcha_present():
+            raise Captcha(t("a captcha stands between the ad and the site: nothing was posted"))
+        btn = None
+        for text in EDIT_SUBMIT:
+            btn = btn or await self._visible_button(text)
+        if btn is None:
+            raise ListingError(t("the submit button is not on the form"))
+        await btn.click()
+        for _ in range(CONFIRM_MS // 500):
+            await self.page.wait_for_timeout(500)
+            try:
+                if await self.page.evaluate("() => window.pageType") == EDIT_SUCCESS:
+                    log.info("kleinanzeigen: ad %s changed", self.ad_id)
+                    return
+            except Exception:  # noqa: BLE001 - the page is navigating
+                continue
+            errors = await self._errors()
+            if errors:
+                raise ListingError(t("Kleinanzeigen rejected the ad: {text}", text=errors))
+        raise ListingError(t("Kleinanzeigen did not take the change of ad {id}", id=self.ad_id))
+
+
 class OwnAds(_Tab):
     """The own-ads page in a hidden tab (async with): the list, reserve, activate, delete, find by title."""
 

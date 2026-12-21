@@ -7,10 +7,15 @@ handover from its shipping) – or, for an ad without such a draft, willhaben's 
 Claude says it fits; otherwise Claude picks it level by level from the site's category dialog. Nothing is posted
 without a price: a free ad is price 0 on willhaben.
 
-Once posted, the ad's Kleinanzeigen copy follows the willhaben ad: reserved while it is not for sale there, active
-again when it is, deleted once the ad is sold (after DELETE_AFTER, so a sale undone keeps the copy) or deleted on
-willhaben (sync, hourly and right after the app changes the ad). "Delete" removes the copy on Kleinanzeigen only
-after a grace period.
+Once posted, the copy and the willhaben ad are one listing (sync, hourly and right after the app changes the ad):
+- willhaben → Kleinanzeigen: the copy is reserved while the ad is not for sale, active again when it is, its title,
+  text and price follow willhaben's (_sync_content), and it is deleted once the ad is sold (after DELETE_AFTER, so a
+  sale undone keeps it) or deleted on willhaben;
+- Kleinanzeigen → willhaben: reserved there by the owner reserves the ad (lifted there, lifted on willhaben too);
+  deleted there – which is how Kleinanzeigen shows a sale – takes the ad offline (deactivated), unless the copy
+  simply ran out (its end date).
+A renewed ad (new willhaben id, in the app or on willhaben's own site) keeps its copy (my_ads._move_to_new_id).
+"Delete" removes the copy on Kleinanzeigen only after a grace period.
 
 A posting that may have gone through (the final click made, no confirmation seen) is state "check": it is never
 posted again on its own. The next sync links it to the one own ad with that title that no other willhaben ad is
@@ -657,6 +662,49 @@ async def _sync_one(own: kl.OwnAds, ad_id: str, v: dict[str, Any], listed: list[
         _set(ad_id, state=shown, hidden_by=None, checked=now, error=None)     # the owner did it on Kleinanzeigen
     else:
         _set(ad_id, checked=now)
+    if not why and shown == "active" and row.status == "active" and follows:
+        await _sync_content(ad_id, row, _ka(_row(ad_id)), aid, counts)
+
+
+def _carried_price(new_wh: float | None, v: dict[str, Any], typed: bool, min_price: float | None) -> float | None:
+    """The copy's price after willhaben's changed to `new_wh`: a price typed for Kleinanzeigen stays; a copy at
+    willhaben's price follows it; one the analysis set apart moves by the same ratio (within _guard). A giveaway
+    stays one."""
+    old_ka, old_wh = v.get("price"), v.get("wh_price")
+    if typed and old_ka is not None:
+        return float(old_ka)
+    if not new_wh:
+        return 0.0 if new_wh == 0 else old_ka
+    if old_ka is None or not old_wh or float(old_ka) == float(old_wh):
+        return float(new_wh)
+    moved = round(float(new_wh) * float(old_ka) / float(old_wh))
+    return _guard(float(moved), None, float(new_wh), min_price)[0]
+
+
+async def _sync_content(ad_id: str, row: MyAd, v: dict[str, Any], aid: str, counts: dict[str, int]) -> None:
+    """Title, text and price of the willhaben ad carried to the copy when they changed on willhaben since the last
+    sync (12-21). The first time only willhaben's state is recorded (the copy was posted from it, or edited by the
+    owner since: nothing is overwritten on a guess). The own-shipping note at the end of the copy's text stays."""
+    wh = await crosspost._willhaben_content(ad_id)
+    if wh is None:
+        return
+    key = crosspost.content_key(*wh)
+    if v.get("synced_wh") is None:
+        _set(ad_id, synced_wh=key)
+        return
+    if key == v.get("synced_wh"):
+        return
+    title, text, wh_price = wh
+    draft = _draft_source(ad_id)
+    typed = (draft or {}).get("also", {}).get("kleinanzeigen_price") is not None
+    price = _carried_price(wh_price, v, typed, row.min_price)
+    async with kl.Edit(aid) as ed:
+        _, old_text, _ = await ed.current()
+        clean = kl.build_plan(title=title, description=text, price=price, condition_value=None, shipping=True,
+                              zip_code=None, photos=["-"], ship_mode="own", ship_note=kl.ship_note_of(old_text))
+        await ed.save(clean.title, clean.description, clean.price)
+    _set(ad_id, synced_wh=key, price=clean.price, wh_price=wh_price, error=None)
+    counts["updated"] += 1
 
 
 async def _reserve_on_willhaben(ad_id: str, row: MyAd, aid: str) -> None:
@@ -677,8 +725,8 @@ async def sync(only: list[str] | None = None) -> dict[str, int]:
     tracked = _tracked(only)
     if not tracked or site_accounts.state(PLATFORM)["logged_in"] is False:
         return {}
-    counts = {"linked": 0, "reserved": 0, "activated": 0, "deleted": 0, "to_willhaben": 0, "gone": 0,
-              "failed": 0}
+    counts = {"linked": 0, "reserved": 0, "activated": 0, "updated": 0, "deleted": 0, "to_willhaben": 0,
+              "gone": 0, "failed": 0}
     try:
         async with kl.OwnAds() as own:
             listed = await own.list()
