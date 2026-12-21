@@ -11,7 +11,8 @@ from app.db import MyAd, Sale, current_ad, get_setting, session, utcnow
 from app.i18n import t
 from app.services import jobs, selling, stock
 from app.services.notify import notify
-from app.willhaben.account import ACTION_DELETE, REPUBLISHABLE, AccountClient, AdvertList, EndpointUnknown, has_ended
+from app.willhaben.account import (ACTION_DELETE, REPUBLISHABLE, AccountClient, AdvertList, EndpointUnknown,
+                                   RepublishIncomplete, has_ended)
 from app.willhaben.parse import extract_ad_id
 from app.willhaben.public import Blocked, WillhabenError, get_public
 from app.willhaben.session import NotLoggedIn, SessionUnavailable, get_session
@@ -219,7 +220,7 @@ async def _activate(acct: AccountClient, ad_id: str, ads: list, job: jobs.Job | 
     (also "Passiv", no buttons): its copy would be a second live ad once the review is through."""
     own = next((a for a in ads if a.ad_id == str(ad_id)), None)
     if own is None or offers_reactivation(own) or own.status not in REPUBLISHABLE or not offline(own):
-        return await acct.reactivate(ad_id, ads)     # its own button, or willhaben's reason why there is none
+        return await _republish(acct, ad_id, ads)    # its own button, or willhaben's reason why there is none
     #                                                  (never a copy of a sold or reserved ad)
     if ad_id in in_review():
         raise EndpointUnknown(t("willhaben is still reviewing this ad – activate it again once the review is over"))
@@ -1014,13 +1015,51 @@ async def check(ad_id: str, off_account: bool = False) -> MyAd | None:
     return row
 
 
+def _set_payload(ad_id: str, **fields: Any) -> None:
+    """Keys of the ad's pending_payload set (None: removed); the other keys stay."""
+    with session() as db:
+        r = db.get(MyAd, str(ad_id))
+        if r is None:
+            return
+        payload = {**(r.pending_payload or {}), **fields}
+        r.pending_payload = {k: v for k, v in payload.items() if v is not None} or None
+        db.add(r)
+        db.commit()
+
+
+async def _republish(acct: AccountClient, ad_id: str, ads: list | None = None) -> str:
+    """acct.reactivate – but when a former try left the new insertion unfinished (RepublishIncomplete), that draft is
+    finished ("Fertigstellen") instead of republishing the old ad once more. Returns the ad id afterwards; the caller
+    moves the links to it (_move_to_new_id) only now that it is published."""
+    with session() as db:
+        row = db.get(MyAd, str(ad_id))
+        draft = (row.pending_payload or {}).get("republish_draft") if row is not None else None
+    if draft and ads is None:
+        ads = await acct.my_adverts()
+    listed = next((a for a in ads or [] if draft and a.ad_id == draft), None)
+    from app.willhaben.account import ACTION_FINALIZE
+    if listed is not None and ACTION_FINALIZE not in (listed.actions or {}):
+        _set_payload(ad_id, republish_draft=None)
+        return str(draft)                     # finished meanwhile (by hand on willhaben): that is the new ad
+    target = draft if listed is not None else str(ad_id)
+    try:
+        new_id = await (acct.reactivate(target, ads) if ads is not None else acct.reactivate(target))
+    except RepublishIncomplete as e:
+        _set_payload(ad_id, republish_draft=e.new_id)
+        log.warning("ad %s: republished as %s but not finished – the next try finishes it", ad_id, e.new_id)
+        raise
+    if draft:
+        _set_payload(ad_id, republish_draft=None)
+    return new_id
+
+
 async def _reactivate(row: MyAd) -> None:
     from app.willhaben.insert import InsertError
 
     sess = get_session()
     new_id = row.ad_id
     try:
-        new_id = await AccountClient(sess).reactivate(row.ad_id)
+        new_id = await _republish(AccountClient(sess), row.ad_id)
         action, err = t("reactivated"), None
     except (EndpointUnknown, NotLoggedIn, SessionUnavailable, InsertError, RuntimeError) as e:
         action, err = t("Reactivation needed manually"), str(e)
@@ -1297,7 +1336,7 @@ async def _put_online(acct: AccountClient, sess, own: Any, ads: list, job: jobs.
     """An offline ad online again: willhaben's own button when it offers one, else placed again as a new ad (a
     "Passiv" ad willhaben took offline itself, e.g. for wrong details, has no button at all). Returns the ad id."""
     if offers_reactivation(own):
-        return await acct.reactivate(own.ad_id, ads)
+        return await _republish(acct, own.ad_id, ads)
     return await _copy_as_new(sess, own.ad_id, draft, remember, job)
 
 

@@ -42,6 +42,17 @@ class EndpointUnknown(RuntimeError):
     """The willhaben endpoint for this action has not been captured/verified yet."""
 
 
+class RepublishIncomplete(EndpointUnknown):
+    """"Neu veröffentlichen" created the new insertion (its id is `new_id`) but finishing it failed: the new ad is an
+    unfinished draft on willhaben ("Fertigstellen"). The next try finishes that draft instead of republishing the old
+    ad again (another orphan draft); the links to the other sites move only once it is published."""
+
+    def __init__(self, new_id: str, cause: BaseException) -> None:
+        super().__init__(t("willhaben created the new ad but did not publish it ({error}) – the next try finishes it",
+                           error=cause))
+        self.new_id = str(new_id)
+
+
 class SendFailed(RuntimeError):
     """willhaben did not take the message."""
 
@@ -547,8 +558,11 @@ class AccountClient:
             new_id = str((new or {}).get("adId") or "")
             if not new_id:
                 raise EndpointUnknown(t("willhaben returned no ad id for the republished ad"))
-            base = await insert.get_own_ad(self.s, new_id)
-            res = await insert.publish(self.s, base, [], existing_ad_id=new_id)
+            try:
+                base = await insert.get_own_ad(self.s, new_id)
+                res = await insert.publish(self.s, base, [], existing_ad_id=new_id)
+            except Exception as e:
+                raise RepublishIncomplete(new_id, e) from e
             return res["ad_id"]
         raise EndpointUnknown(t("willhaben offers no reactivation for this ad (status: {status})",
                                 status=ad.status_label or ad.status))

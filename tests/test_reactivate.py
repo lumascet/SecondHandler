@@ -181,3 +181,105 @@ async def test_api_json_names_a_web_page_instead_of_failing_to_parse(monkeypatch
     monkeypatch.setattr(s, "api", api)
     with pytest.raises(RuntimeError, match=r"POST /webapi/x: .*web page.*HTTP 200.*anzeigenaufgabe/marktplatz\?adId=7"):
         await s.api_json("POST", "/webapi/x")
+
+
+class FailingFinishSession(FakeSession):
+    """REPUBLISH creates the new insertion 1000000002, then finishing it fails."""
+    async def api_json(self, method, path, body=None):
+        if path.endswith("/save"):
+            self.calls.append((method, path))
+            raise RuntimeError("HTTP 500")
+        return await super().api_json(method, path, body)
+
+
+async def test_a_republish_that_fails_after_the_new_insertion_names_it(monkeypatch):
+    """The POST made the new ad, its publish failed: the error carries the new id (the next try finishes it)."""
+    own = _own("expired", ["6"])
+    with pytest.raises(account.RepublishIncomplete) as e:
+        await AccountClient(FailingFinishSession()).reactivate("1000000001", [own])
+    assert e.value.new_id == "1000000002"
+    assert isinstance(e.value, EndpointUnknown)          # the callers' error handling takes it as before
+
+
+def _renew_setup(monkeypatch, outcomes):
+    """my_ads._reactivate with a scripted AccountClient: `outcomes` maps the ad id reactivate() is called with to a
+    result (an id) or an exception. Returns the list of ids reactivate() was called with."""
+    with session() as db:
+        db.add(MyAd(ad_id="1000000001", heading="Max Muster Rad", status="expired", auto_renew=True,
+                    kleinanzeigen={"id": "77", "state": "active"}))
+        db.commit()
+    called = []
+
+    async def reactivate(self, ad_id, ads=None):
+        called.append(ad_id)
+        out = outcomes[ad_id]
+        if isinstance(out, BaseException):
+            raise out
+        return out
+
+    async def my_adverts(self):
+        return [OwnAdvert(ad_id="1000000002", heading="Max Muster Rad", status="passive", status_label="Passiv",
+                          price_display="50", start=None, end=None, url="u", image_url=None,
+                          actions={"5": {"id": "5"}, "3": {"id": "3", "relativePath": "/bap/1000000002"}})]
+
+    async def notify(*a, **kw):
+        return None
+
+    async def import_from_account(*a, **kw):
+        return set()
+
+    monkeypatch.setattr(account.AccountClient, "reactivate", reactivate)
+    monkeypatch.setattr(account.AccountClient, "my_adverts", my_adverts)
+    monkeypatch.setattr(my_ads, "notify", notify)
+    monkeypatch.setattr(my_ads, "import_from_account", import_from_account)
+    monkeypatch.setattr(my_ads, "get_session", lambda: None)
+    monkeypatch.setattr(my_ads, "_keep_paylivery", lambda new_id: None)
+    return called
+
+
+async def test_a_half_done_renewal_keeps_the_links_and_the_next_try_finishes_its_draft(monkeypatch):
+    """12-21: the new insertion existed but was not published. The links stay on the old ad (nothing is live under the
+    new id yet); the next renewal finishes that draft instead of pressing "Neu veröffentlichen" again, and only then
+    do the copies on the other sites move to it."""
+    called = _renew_setup(monkeypatch, {
+        "1000000001": account.RepublishIncomplete("1000000002", RuntimeError("HTTP 500")),
+        "1000000002": "1000000002"})
+    with session() as db:
+        row = db.get(MyAd, "1000000001")
+    await my_ads._reactivate(row)
+    with session() as db:
+        old = db.get(MyAd, "1000000001")
+        assert old.replaced_by is None and old.kleinanzeigen["id"] == "77"
+        assert old.pending_payload == {"republish_draft": "1000000002"}
+        assert db.get(MyAd, "1000000002") is None or not db.get(MyAd, "1000000002").kleinanzeigen
+
+    with session() as db:
+        row = db.get(MyAd, "1000000001")
+    await my_ads._reactivate(row)
+    assert called == ["1000000001", "1000000002"]            # the draft finished, not a second republish
+    with session() as db:
+        old, new = db.get(MyAd, "1000000001"), db.get(MyAd, "1000000002")
+    assert old.replaced_by == "1000000002" and old.kleinanzeigen is None and not old.pending_payload
+    assert new.kleinanzeigen["id"] == "77"
+
+
+async def test_a_draft_finished_by_hand_meanwhile_is_taken_as_the_new_ad(monkeypatch):
+    called = _renew_setup(monkeypatch, {})
+    with session() as db:
+        r = db.get(MyAd, "1000000001")
+        r.pending_payload = {"republish_draft": "1000000002"}
+        db.add(r)
+        db.commit()
+
+    async def my_adverts(self):                 # published on willhaben itself: no "Fertigstellen" any more
+        return [OwnAdvert(ad_id="1000000002", heading="Max Muster Rad", status="active", status_label="Aktiv",
+                          price_display="50", start=None, end=None, url="u", image_url=None, actions={"2": {"id": "2"}})]
+
+    monkeypatch.setattr(account.AccountClient, "my_adverts", my_adverts)
+    with session() as db:
+        row = db.get(MyAd, "1000000001")
+    await my_ads._reactivate(row)
+    assert called == []
+    with session() as db:
+        assert db.get(MyAd, "1000000001").replaced_by == "1000000002"
+        assert db.get(MyAd, "1000000002").kleinanzeigen["id"] == "77"
