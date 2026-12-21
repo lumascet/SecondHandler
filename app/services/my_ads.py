@@ -63,7 +63,7 @@ def remove(ad_id: str) -> None:
     """The ad is gone from willhaben: its row goes too – except the old copy of a renewed ad, which stays (deleted,
     hidden): its buyers' chats still point at it and the renewals are chained through it (stock, minimum price,
     automatic answers, the other buyers' notices). A row with a live copy on Kleinanzeigen stays too, as "deleted"
-    (the copy is reserved there by the sync, and My ads lists it until the owner deletes it there)."""
+    (the next Kleinanzeigen sync deletes the copy there, then this row)."""
     with session() as db:
         row = db.get(MyAd, ad_id)
         if row is None:

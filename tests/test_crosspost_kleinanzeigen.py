@@ -375,10 +375,14 @@ async def test_enqueue_refuses_a_second_listing(monkeypatch, tmp_path):
 
 
 async def test_sync_reserves_when_sold_and_activates_again(monkeypatch, tmp_path):
+    """Within the hour after a sale the copy is only reserved (a sale undone keeps it; after the hour it is deleted,
+    test_kleinanzeigen_both_ways)."""
+    from app.db import utcnow
     _setup(monkeypatch, tmp_path)
     _set_ka(id="9001", state="active", url="https://www.kleinanzeigen.de/s-anzeige/9001")
     with session() as db:
-        db.get(MyAd, "601").status = "sold"
+        row = db.get(MyAd, "601")
+        row.status, row.sale_at = "sold", utcnow()
         db.commit()
     FakeOwnAds.listed = [{"id": "9001", "state": "active", "title": "x"}]
     assert (await ka.sync())["reserved"] == 1
@@ -462,15 +466,19 @@ async def test_a_check_with_several_candidates_is_left_for_the_owner(monkeypatch
     assert _ka()["state"] == "check" and not _ka().get("id") and "2 own ads" in _ka()["error"]
 
 
-async def test_a_deleted_willhaben_ad_with_a_live_copy_is_reserved_there(monkeypatch, tmp_path):
+async def test_a_deleted_willhaben_ad_takes_its_copy_along(monkeypatch, tmp_path):
+    """12-21, the owner's choice: deleted on willhaben, deleted on Kleinanzeigen – and the row kept only for the copy
+    goes with it."""
     _setup(monkeypatch, tmp_path)
     _set_ka(id="9001", state="active")
     with session() as db:
         db.get(MyAd, "601").status = "deleted"
         db.commit()
     FakeOwnAds.listed = [{"id": "9001", "state": "active", "title": "x"}]
-    assert (await ka.sync())["reserved"] == 1
-    assert FakeOwnAds.done == [("reserve", "9001")] and _ka()["state"] == "reserved"
+    assert (await ka.sync())["deleted"] == 1
+    assert FakeOwnAds.done == [("delete", "9001")]
+    with session() as db:
+        assert db.get(MyAd, "601") is None
 
 
 def test_a_willhaben_ad_gone_keeps_its_row_only_with_a_live_copy(monkeypatch, tmp_path):

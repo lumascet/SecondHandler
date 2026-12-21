@@ -8,8 +8,9 @@ Claude says it fits; otherwise Claude picks it level by level from the site's ca
 without a price: a free ad is price 0 on willhaben.
 
 Once posted, the ad's Kleinanzeigen copy follows the willhaben ad: reserved while it is not for sale there, active
-again when it is (sync, hourly and right after the app changes the ad). "Delete" removes the copy on Kleinanzeigen
-only after a grace period.
+again when it is, deleted once the ad is sold (after DELETE_AFTER, so a sale undone keeps the copy) or deleted on
+willhaben (sync, hourly and right after the app changes the ad). "Delete" removes the copy on Kleinanzeigen only
+after a grace period.
 
 A posting that may have gone through (the final click made, no confirmation seen) is state "check": it is never
 posted again on its own. The next sync links it to the one own ad with that title that no other willhaben ad is
@@ -36,6 +37,7 @@ from __future__ import annotations
 
 import logging
 import tempfile
+from datetime import timedelta, timezone
 from pathlib import Path
 from typing import Any, Awaitable, Callable
 
@@ -526,6 +528,22 @@ def _linked_elsewhere(ad_id: str) -> set[str]:
 
 # an ad missing from the own-ads list is "gone" only when it was missing on this many syncs in a row
 MISSING_SYNCS = 2
+# a sale is undone within this time without the copy lost: until then it is only reserved there
+DELETE_AFTER = timedelta(hours=1)
+
+
+def _sold_for_good(row: MyAd) -> bool:
+    """The willhaben ad is sold (the last piece: my_ads.is_sold, not a PayLivery piece sale with more left) for
+    DELETE_AFTER, or deleted on willhaben: its Kleinanzeigen copy is deleted, not only reserved."""
+    from app.services import my_ads
+    if row.replaced_by:
+        return False
+    if row.status == "deleted":
+        return True
+    if not my_ads.is_sold(row):
+        return False
+    at = row.sale_at
+    return at is None or utcnow() - (at if at.tzinfo else at.replace(tzinfo=timezone.utc)) >= DELETE_AFTER
 
 
 async def _sync_one(own: kl.OwnAds, ad_id: str, v: dict[str, Any], listed: list[dict[str, str]],
@@ -560,6 +578,14 @@ async def _sync_one(own: kl.OwnAds, ad_id: str, v: dict[str, Any], listed: list[
         return
     if v.get("missing"):
         _set(ad_id, missing=0)
+    if _sold_for_good(row):              # sold or deleted on willhaben: the copy goes (12-21, the owner's choice)
+        await own.delete(aid)            # False: it was gone already, the same result
+        _unset(ad_id)
+        if row.status == "deleted":
+            from app.services import my_ads
+            my_ads.remove(ad_id)          # kept only for the copy (my_ads.remove)
+        counts["deleted"] += 1
+        return
     shown = _listed_state(by_id[aid])
     why = crosspost.not_for_sale(row)
     if why and shown == "active":
@@ -583,7 +609,7 @@ async def sync(only: list[str] | None = None) -> dict[str, int]:
     tracked = _tracked(only)
     if not tracked or site_accounts.state(PLATFORM)["logged_in"] is False:
         return {}
-    counts = {"linked": 0, "reserved": 0, "activated": 0, "gone": 0, "failed": 0}
+    counts = {"linked": 0, "reserved": 0, "activated": 0, "deleted": 0, "gone": 0, "failed": 0}
     try:
         async with kl.OwnAds() as own:
             listed = await own.list()

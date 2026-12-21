@@ -83,3 +83,27 @@ async def test_an_unfinished_renewal_draft_takes_nothing(monkeypatch, tmp_path):
                                            _entry("602", "Lenovo ThinkPad T14 i5", "passive", "Passiv", ["5", "3"])))
     with session() as db:
         assert db.get(MyAd, "601").replaced_by is None
+
+
+# ------------------------------------------------------------------ sold or deleted on willhaben
+async def test_a_sale_deletes_the_copy_after_the_hour(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    _set_ka(id="9001", state="reserved", hidden_by="app")
+    _ended(status="sold", sale_status="sold", sale_at=utcnow() - timedelta(hours=2))
+    FakeOwnAds.listed = [{"id": "9001", "state": "reserved", "title": "x"}]
+    assert (await ka.sync())["deleted"] == 1
+    assert FakeOwnAds.done == [("delete", "9001")]
+    with session() as db:
+        row = db.get(MyAd, "601")
+    assert row is not None and row.kleinanzeigen is None and row.sale_status == "sold"    # the sale stays recorded
+
+
+async def test_a_piece_sold_with_more_left_keeps_the_copy(monkeypatch, tmp_path):
+    """A PayLivery piece sale with pieces left (relist) is no sell-out: the copy is only reserved meanwhile."""
+    _setup(monkeypatch, tmp_path)
+    _set_ka(id="9001", state="active")
+    _ended(status="sold", sale_at=utcnow() - timedelta(hours=2),
+           relist={"since": utcnow().isoformat()})
+    FakeOwnAds.listed = [{"id": "9001", "state": "active", "title": "x"}]
+    assert (await ka.sync())["reserved"] == 1
+    assert ("delete", "9001") not in FakeOwnAds.done
