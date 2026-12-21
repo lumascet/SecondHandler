@@ -872,3 +872,27 @@ async def test_a_renewal_makes_the_other_sites_follow_at_once(monkeypatch, tmp_p
     monkeypatch.setattr(ka, "schedule_sync", lambda ad_id: followed.append(ad_id))
     my_ads._move_to_new_id("601", "602")
     assert followed == ["602"]
+
+
+async def test_the_account_import_of_a_renewed_ad_in_review_reserves_nothing(monkeypatch, tmp_path):
+    """The same through willhaben's account list: the new copy "Passiv" in review, no start date yet."""
+    from datetime import timedelta
+    from app.db import utcnow
+    from app.willhaben.account import parse_my_adverts
+    _setup(monkeypatch, tmp_path)
+    _set_ka(id="9001", state="active")
+    with session() as db:
+        db.get(MyAd, "601").published_at = utcnow() - timedelta(days=40)
+        db.commit()
+    my_ads._move_to_new_id("601", "602")
+    ad = {"adTypeId": 67, "id": "602", "uuid": "u", "description": "Lenovo ThinkPad T14 i5", "productId": 67,
+          "startDate": None, "endDate": None,
+          "advertStatus": {"description": "Passiv", "id": "passive", "rejectReason": None, "statusId": 50},
+          "advertImageList": {"advertImage": []}, "attributes": {"attribute": []}, "verticalId": 5}
+    ads = parse_my_adverts({"props": {"pageProps": {"initialUserAdsList": {"totalNumberOfAdvertDetails": 1,
+        "verticalList": [{"verticalId": 5, "verticalName": "Marktplatz", "advertDetails": [ad]}]}}}})
+    await my_ads.import_from_account(ads)
+    with session() as db:
+        assert db.get(MyAd, "602").status == "Passiv"
+    FakeOwnAds.listed = [{"id": "9001", "state": "active", "title": "x"}]
+    assert await ka.sync() == {} and FakeOwnAds.done == []
