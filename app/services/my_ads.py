@@ -925,10 +925,13 @@ async def import_from_account(ads: AdvertList | None = None) -> AccountIds:
     ids.complete = getattr(ads, "complete", False)
     if not ids.complete:    # then nothing is concluded from a missing ad: sold ads deleted on willhaben stay listed here
         log.info("account list incomplete: %d ads of %s", len(ads), getattr(ads, "total", None))
-    newly_expired, relist = [], []
+    newly_expired, relist, fresh = [], [], []
     with session() as db:
         for ad in ads:
-            row = db.get(MyAd, ad.ad_id) or MyAd(ad_id=ad.ad_id)
+            row = db.get(MyAd, ad.ad_id)
+            if row is None:
+                row = MyAd(ad_id=ad.ad_id)
+                fresh.append(ad)
             previous = row.status
             row.heading = ad.heading or row.heading
             row.url, row.image_url = ad.url, ad.image_url or row.image_url
@@ -966,6 +969,7 @@ async def import_from_account(ads: AdvertList | None = None) -> AccountIds:
         db.commit()
         for row in newly_expired:
             db.refresh(row)
+    _adopt_renewals(fresh, ids)
     for row in newly_expired:
         await notify("ad_expired", t("Ad expired"), row.heading or row.ad_id, url=MYADVERTS_URL,
                      image=row.image_url, data={"ad_id": row.ad_id})
@@ -1094,10 +1098,11 @@ def _keep_paylivery(new_id: str) -> None:
         log.warning("PayLivery check of the renewed ad %s not queued: %s", new_id, e)
 
 
-def _move_to_new_id(old_id: str, new_id: str) -> MyAd:
+def _move_to_new_id(old_id: str, new_id: str, *, by_hand: bool = False) -> MyAd:
     """A republished ad has a new willhaben id: copy the per-ad settings over. The old row stays (marked
     replaced, auto-renew off) because buyer chats keep pointing at the old id and still need its auto-reply
-    settings."""
+    settings. `by_hand`: renewed on willhaben's own site (_adopt_renewals) – the new row keeps the status and date
+    the account list gave it."""
     keep = ("heading", "image_url", "auto_renew", "auto_reply", "auto_reply_instructions", "min_price",
             "parcel", "quantity", "vinted", "kleinanzeigen")
     with session() as db:
@@ -1108,12 +1113,15 @@ def _move_to_new_id(old_id: str, new_id: str) -> MyAd:
                 setattr(new, k, getattr(old, k))
         old.vinted = None                 # the Vinted item follows the live copy (services/crosspost.sync)
         old.kleinanzeigen = None          # ... and so does the Kleinanzeigen copy (no second posting of the ad)
-        new.url, new.status = f"https://www.willhaben.at/iad/object?adId={new_id}", "active"
+        new.url = new.url or f"https://www.willhaben.at/iad/object?adId={new_id}"
+        if not by_hand:
+            new.status = "active"
         # a fresh start: willhaben reviews the new copy ("Passiv" for a while). With the old ad's date it counted as
         # deactivated long ago and its copies on Vinted and Kleinanzeigen were hidden (12-21); the review check
         # (in_review) looks at it until it is online. The account import puts willhaben's own date once it has one.
         new.published_at = new.published_at or utcnow()
-        new.last_action = t("republished (was {id})", id=old_id)
+        new.last_action = (t("renewed on willhaben (was {id}): linked to the other sites", id=old_id) if by_hand
+                           else t("republished (was {id})", id=old_id))
         old.replaced_by, old.auto_renew, old.status = new_id, False, "replaced"
         db.add(new)
         db.add(old)
@@ -1122,6 +1130,57 @@ def _move_to_new_id(old_id: str, new_id: str) -> MyAd:
     log.info("ad %s republished as %s", old_id, new_id)
     _sites_follow([new_id])          # a copy the app hid while the old ad was expired is shown again right away
     return new
+
+
+def _title_key(title: str | None) -> str:
+    return " ".join(str(title or "").lower().split())
+
+
+def _linked_elsewhere(row: MyAd) -> bool:
+    """The ad has a copy on another site that follows it (Vinted or Kleinanzeigen)."""
+    vinted = row.vinted or {}
+    return kleinanzeigen_copy_alive(row) or bool(vinted.get("id") and vinted.get("state") != "gone")
+
+
+def _adopt_renewals(fresh: list, listed: AccountIds) -> list[tuple[str, str]]:
+    """Ads renewed on willhaben's own site ("Neu veröffentlichen" there, not in this app) get a new id the app knows
+    nothing about: the copies on Vinted and Kleinanzeigen stayed on the old ad, which ended – reserved there, and the
+    new ad unlinked ("List" would post a second copy, 12-21). A new ad of the account takes the old one's place
+    (_move_to_new_id) when the match is certain: exactly one ended ad with a copy elsewhere has its title, and exactly
+    one new ad has that title; the new one is no unfinished draft and not older than the old one. Two live ads with
+    the same title stay two items. Returns the (old, new) pairs."""
+    from app.willhaben.account import ACTION_FINALIZE
+
+    fresh = [a for a in fresh if not str(a.ad_id).startswith("vinted-") and ACTION_FINALIZE not in (a.actions or {})
+             and a.status not in ("sold", "given_away", "deleted") and _title_key(a.heading)]
+    if not fresh:
+        return []
+    with session() as db:
+        rows = db.exec(select(MyAd).where(col(MyAd.replaced_by).is_(None),
+                                          col(MyAd.ad_id).not_like("vinted-%"))).all()
+        ended_rows = [r for r in rows if _linked_elsewhere(r) and not is_sold(r) and r.ad_id not in {a.ad_id for a in fresh}
+                      and (r.status not in ("active", "reserved", "sold")
+                           or (listed.complete and r.ad_id not in listed))]
+    pairs = []
+    for ad in fresh:
+        key = _title_key(ad.heading)
+        olds = [r for r in ended_rows if _title_key(r.heading) == key]
+        news = [a for a in fresh if _title_key(a.heading) == key]
+        if len(olds) != 1 or len(news) != 1:
+            if olds:
+                log.info("renewal on willhaben of %r not linked: %d ended and %d new ads with the title", ad.heading,
+                         len(olds), len(news))
+            continue
+        old = olds[0]
+        start = ad.start
+        if start is not None and old.published_at is not None and \
+                (start if start.tzinfo else start.replace(tzinfo=timezone.utc)) < \
+                (old.published_at if old.published_at.tzinfo else old.published_at.replace(tzinfo=timezone.utc)):
+            continue                         # older than the ended ad: not its renewal
+        _move_to_new_id(old.ad_id, ad.ad_id, by_hand=True)
+        log.info("ad %s renewed on willhaben as %s: the copies on the other sites follow it", old.ad_id, ad.ad_id)
+        pairs.append((old.ad_id, ad.ad_id))
+    return pairs
 
 
 # ------------------------------------------------------------------ online again after a PayLivery sale
