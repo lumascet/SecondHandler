@@ -11,7 +11,8 @@ from app.db import MyAd, Sale, current_ad, get_setting, session, utcnow
 from app.i18n import t
 from app.services import jobs, selling, stock
 from app.services.notify import notify
-from app.willhaben.account import ACTION_DELETE, REPUBLISHABLE, AccountClient, AdvertList, EndpointUnknown, has_ended
+from app.willhaben.account import (ACTION_DELETE, REPUBLISHABLE, AccountClient, AdvertList, EndpointUnknown,
+                                   RepublishIncomplete, has_ended)
 from app.willhaben.parse import extract_ad_id
 from app.willhaben.public import Blocked, WillhabenError, get_public
 from app.willhaben.session import NotLoggedIn, SessionUnavailable, get_session
@@ -62,7 +63,7 @@ def remove(ad_id: str) -> None:
     """The ad is gone from willhaben: its row goes too – except the old copy of a renewed ad, which stays (deleted,
     hidden): its buyers' chats still point at it and the renewals are chained through it (stock, minimum price,
     automatic answers, the other buyers' notices). A row with a live copy on Kleinanzeigen stays too, as "deleted"
-    (the copy is reserved there by the sync, and My ads lists it until the owner deletes it there)."""
+    (the next Kleinanzeigen sync deletes the copy there, then this row)."""
     with session() as db:
         row = db.get(MyAd, ad_id)
         if row is None:
@@ -219,7 +220,7 @@ async def _activate(acct: AccountClient, ad_id: str, ads: list, job: jobs.Job | 
     (also "Passiv", no buttons): its copy would be a second live ad once the review is through."""
     own = next((a for a in ads if a.ad_id == str(ad_id)), None)
     if own is None or offers_reactivation(own) or own.status not in REPUBLISHABLE or not offline(own):
-        return await acct.reactivate(ad_id, ads)     # its own button, or willhaben's reason why there is none
+        return await _republish(acct, ad_id, ads)    # its own button, or willhaben's reason why there is none
     #                                                  (never a copy of a sold or reserved ad)
     if ad_id in in_review():
         raise EndpointUnknown(t("willhaben is still reviewing this ad – activate it again once the review is over"))
@@ -401,6 +402,26 @@ def _sites_follow(ad_ids: list[str]) -> None:
 
 
 _vinted_follows = _sites_follow               # the name the callers used before (sold.py, the lists)
+
+
+def off_after_other_site(ad_id: str, message: str) -> bool:
+    """Sold or deleted on another site (Kleinanzeigen, Vinted): the willhaben ad goes offline – deactivated, which
+    can be undone ("Activate"), as a background job; its other copies follow it. Only an ad that is for sale here
+    (active, no sale recorded, nothing else under way). `message`: the line on the ad and in the push."""
+    with session() as db:
+        row = db.get(MyAd, str(ad_id))
+        if row is None or row.replaced_by or row.status != "active" or row.sale_status or row.pending_action:
+            return False
+        row.last_action = message
+        title, image = row.heading or ad_id, row.image_url
+        db.add(row)
+        db.commit()
+    if not enqueue("deactivate", [str(ad_id)]):
+        return False
+    from app.services.notify import notify_later
+    notify_later("ad_expired", t("Taken offline on willhaben"), f"{title}: {message}", image=image,
+                 data={"ad_id": str(ad_id)})
+    return True
 
 
 def _clear_pending(ad_ids: list[str]) -> None:
@@ -924,10 +945,13 @@ async def import_from_account(ads: AdvertList | None = None) -> AccountIds:
     ids.complete = getattr(ads, "complete", False)
     if not ids.complete:    # then nothing is concluded from a missing ad: sold ads deleted on willhaben stay listed here
         log.info("account list incomplete: %d ads of %s", len(ads), getattr(ads, "total", None))
-    newly_expired, relist = [], []
+    newly_expired, relist, fresh = [], [], []
     with session() as db:
         for ad in ads:
-            row = db.get(MyAd, ad.ad_id) or MyAd(ad_id=ad.ad_id)
+            row = db.get(MyAd, ad.ad_id)
+            if row is None:
+                row = MyAd(ad_id=ad.ad_id)
+                fresh.append(ad)
             previous = row.status
             row.heading = ad.heading or row.heading
             row.url, row.image_url = ad.url, ad.image_url or row.image_url
@@ -965,6 +989,7 @@ async def import_from_account(ads: AdvertList | None = None) -> AccountIds:
         db.commit()
         for row in newly_expired:
             db.refresh(row)
+    _adopt_renewals(fresh, ids)
     for row in newly_expired:
         await notify("ad_expired", t("Ad expired"), row.heading or row.ad_id, url=MYADVERTS_URL,
                      image=row.image_url, data={"ad_id": row.ad_id})
@@ -1014,13 +1039,51 @@ async def check(ad_id: str, off_account: bool = False) -> MyAd | None:
     return row
 
 
+def _set_payload(ad_id: str, **fields: Any) -> None:
+    """Keys of the ad's pending_payload set (None: removed); the other keys stay."""
+    with session() as db:
+        r = db.get(MyAd, str(ad_id))
+        if r is None:
+            return
+        payload = {**(r.pending_payload or {}), **fields}
+        r.pending_payload = {k: v for k, v in payload.items() if v is not None} or None
+        db.add(r)
+        db.commit()
+
+
+async def _republish(acct: AccountClient, ad_id: str, ads: list | None = None) -> str:
+    """acct.reactivate – but when a former try left the new insertion unfinished (RepublishIncomplete), that draft is
+    finished ("Fertigstellen") instead of republishing the old ad once more. Returns the ad id afterwards; the caller
+    moves the links to it (_move_to_new_id) only now that it is published."""
+    with session() as db:
+        row = db.get(MyAd, str(ad_id))
+        draft = (row.pending_payload or {}).get("republish_draft") if row is not None else None
+    if draft and ads is None:
+        ads = await acct.my_adverts()
+    listed = next((a for a in ads or [] if draft and a.ad_id == draft), None)
+    from app.willhaben.account import ACTION_FINALIZE
+    if listed is not None and ACTION_FINALIZE not in (listed.actions or {}):
+        _set_payload(ad_id, republish_draft=None)
+        return str(draft)                     # finished meanwhile (by hand on willhaben): that is the new ad
+    target = draft if listed is not None else str(ad_id)
+    try:
+        new_id = await (acct.reactivate(target, ads) if ads is not None else acct.reactivate(target))
+    except RepublishIncomplete as e:
+        _set_payload(ad_id, republish_draft=e.new_id)
+        log.warning("ad %s: republished as %s but not finished – the next try finishes it", ad_id, e.new_id)
+        raise
+    if draft:
+        _set_payload(ad_id, republish_draft=None)
+    return new_id
+
+
 async def _reactivate(row: MyAd) -> None:
     from app.willhaben.insert import InsertError
 
     sess = get_session()
     new_id = row.ad_id
     try:
-        new_id = await AccountClient(sess).reactivate(row.ad_id)
+        new_id = await _republish(AccountClient(sess), row.ad_id)
         action, err = t("reactivated"), None
     except (EndpointUnknown, NotLoggedIn, SessionUnavailable, InsertError, RuntimeError) as e:
         action, err = t("Reactivation needed manually"), str(e)
@@ -1055,11 +1118,12 @@ def _keep_paylivery(new_id: str) -> None:
         log.warning("PayLivery check of the renewed ad %s not queued: %s", new_id, e)
 
 
-def _move_to_new_id(old_id: str, new_id: str) -> MyAd:
+def _move_to_new_id(old_id: str, new_id: str, *, by_hand: bool = False) -> MyAd:
     """A republished ad has a new willhaben id: copy the per-ad settings over. The old row stays (marked
     replaced, auto-renew off) because buyer chats keep pointing at the old id and still need its auto-reply
-    settings."""
-    keep = ("heading", "image_url", "auto_renew", "auto_reply", "auto_reply_instructions", "published_at", "min_price",
+    settings. `by_hand`: renewed on willhaben's own site (_adopt_renewals) – the new row keeps the status and date
+    the account list gave it."""
+    keep = ("heading", "image_url", "auto_renew", "auto_reply", "auto_reply_instructions", "min_price",
             "parcel", "quantity", "vinted", "kleinanzeigen")
     with session() as db:
         old = db.get(MyAd, old_id)
@@ -1069,15 +1133,74 @@ def _move_to_new_id(old_id: str, new_id: str) -> MyAd:
                 setattr(new, k, getattr(old, k))
         old.vinted = None                 # the Vinted item follows the live copy (services/crosspost.sync)
         old.kleinanzeigen = None          # ... and so does the Kleinanzeigen copy (no second posting of the ad)
-        new.url, new.status = f"https://www.willhaben.at/iad/object?adId={new_id}", "active"
-        new.last_action = t("republished (was {id})", id=old_id)
+        new.url = new.url or f"https://www.willhaben.at/iad/object?adId={new_id}"
+        if not by_hand:
+            new.status = "active"
+        # a fresh start: willhaben reviews the new copy ("Passiv" for a while). With the old ad's date it counted as
+        # deactivated long ago and its copies on Vinted and Kleinanzeigen were hidden (12-21); the review check
+        # (in_review) looks at it until it is online. The account import puts willhaben's own date once it has one.
+        new.published_at = new.published_at or utcnow()
+        new.last_action = (t("renewed on willhaben (was {id}): linked to the other sites", id=old_id) if by_hand
+                           else t("republished (was {id})", id=old_id))
         old.replaced_by, old.auto_renew, old.status = new_id, False, "replaced"
         db.add(new)
         db.add(old)
         db.commit()
         db.refresh(new)
     log.info("ad %s republished as %s", old_id, new_id)
+    _sites_follow([new_id])          # a copy the app hid while the old ad was expired is shown again right away
     return new
+
+
+def _title_key(title: str | None) -> str:
+    return " ".join(str(title or "").lower().split())
+
+
+def _linked_elsewhere(row: MyAd) -> bool:
+    """The ad has a copy on another site that follows it (Vinted or Kleinanzeigen)."""
+    vinted = row.vinted or {}
+    return kleinanzeigen_copy_alive(row) or bool(vinted.get("id") and vinted.get("state") != "gone")
+
+
+def _adopt_renewals(fresh: list, listed: AccountIds) -> list[tuple[str, str]]:
+    """Ads renewed on willhaben's own site ("Neu veröffentlichen" there, not in this app) get a new id the app knows
+    nothing about: the copies on Vinted and Kleinanzeigen stayed on the old ad, which ended – reserved there, and the
+    new ad unlinked ("List" would post a second copy, 12-21). A new ad of the account takes the old one's place
+    (_move_to_new_id) when the match is certain: exactly one ended ad with a copy elsewhere has its title, and exactly
+    one new ad has that title; the new one is no unfinished draft and not older than the old one. Two live ads with
+    the same title stay two items. Returns the (old, new) pairs."""
+    from app.willhaben.account import ACTION_FINALIZE
+
+    fresh = [a for a in fresh if not str(a.ad_id).startswith("vinted-") and ACTION_FINALIZE not in (a.actions or {})
+             and a.status not in ("sold", "given_away", "deleted") and _title_key(a.heading)]
+    if not fresh:
+        return []
+    with session() as db:
+        rows = db.exec(select(MyAd).where(col(MyAd.replaced_by).is_(None),
+                                          col(MyAd.ad_id).not_like("vinted-%"))).all()
+        ended_rows = [r for r in rows if _linked_elsewhere(r) and not is_sold(r) and r.ad_id not in {a.ad_id for a in fresh}
+                      and (r.status not in ("active", "reserved", "sold")
+                           or (listed.complete and r.ad_id not in listed))]
+    pairs = []
+    for ad in fresh:
+        key = _title_key(ad.heading)
+        olds = [r for r in ended_rows if _title_key(r.heading) == key]
+        news = [a for a in fresh if _title_key(a.heading) == key]
+        if len(olds) != 1 or len(news) != 1:
+            if olds:
+                log.info("renewal on willhaben of %r not linked: %d ended and %d new ads with the title", ad.heading,
+                         len(olds), len(news))
+            continue
+        old = olds[0]
+        start = ad.start
+        if start is not None and old.published_at is not None and \
+                (start if start.tzinfo else start.replace(tzinfo=timezone.utc)) < \
+                (old.published_at if old.published_at.tzinfo else old.published_at.replace(tzinfo=timezone.utc)):
+            continue                         # older than the ended ad: not its renewal
+        _move_to_new_id(old.ad_id, ad.ad_id, by_hand=True)
+        log.info("ad %s renewed on willhaben as %s: the copies on the other sites follow it", old.ad_id, ad.ad_id)
+        pairs.append((old.ad_id, ad.ad_id))
+    return pairs
 
 
 # ------------------------------------------------------------------ online again after a PayLivery sale
@@ -1292,7 +1415,7 @@ async def _put_online(acct: AccountClient, sess, own: Any, ads: list, job: jobs.
     """An offline ad online again: willhaben's own button when it offers one, else placed again as a new ad (a
     "Passiv" ad willhaben took offline itself, e.g. for wrong details, has no button at all). Returns the ad id."""
     if offers_reactivation(own):
-        return await acct.reactivate(own.ad_id, ads)
+        return await _republish(acct, own.ad_id, ads)
     return await _copy_as_new(sess, own.ad_id, draft, remember, job)
 
 
@@ -1361,6 +1484,8 @@ async def review_check_job() -> None:
         crosspost.schedule_sync_many(online)
         from app.services import crosspost_kleinanzeigen
         crosspost_kleinanzeigen.review_done(online)     # "also on Kleinanzeigen" waited for this
+        for ad_id in online:                            # a renewed ad's copy there follows it (no-op without one)
+            crosspost_kleinanzeigen.schedule_sync(ad_id)
 
 
 def start_update(label: str | None = None) -> jobs.Job:

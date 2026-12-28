@@ -39,7 +39,6 @@
  "zip, PLZ, location": "PLZ, Postleitzahl, Ort",
  "no fitting Kleinanzeigen category was found": "keine passende Kleinanzeigen-Kategorie gefunden",
  "Submitted – no confirmation came: check on Kleinanzeigen": "Abgeschickt – keine Bestätigung gekommen: auf Kleinanzeigen prüfen",
- "An ad from willhaben is posted through Kleinanzeigen's own ad form in the app's browser; the account above must be logged in. Reserving and activating follow the willhaben ad. Nothing is deleted on Kleinanzeigen by itself: a copy is deleted in My ads.": "Eine Anzeige von willhaben wird über das Anzeigenformular von Kleinanzeigen im Browser der App eingestellt; das Konto oben muss angemeldet sein. Reservieren und Aktivieren folgen der willhaben-Anzeige. Auf Kleinanzeigen wird nichts von selbst gelöscht: eine Kopie wird in Meine Anzeigen gelöscht.",
  "{n} own ads on Kleinanzeigen have this title: not linked, check them by hand": "{n} eigene Anzeigen auf Kleinanzeigen haben diesen Titel: nicht verknüpft, bitte von Hand prüfen",
  "Nothing to forget: the ad is not waiting for a check": "Nichts zu vergessen: die Anzeige wartet nicht auf eine Prüfung",
  "Forget": "Vergessen",
@@ -57,5 +56,8 @@
  "How the item is offered for shipping on Kleinanzeigen": "Wie der Artikel auf Kleinanzeigen zum Versand angeboten wird",
  "Own shipping": "Eigener Versand",
  "Kleinanzeigen shipping": "Kleinanzeigen-Versand",
- "The shipping amount is not a price": "Der Versandbetrag ist kein Preis"
+ "The shipping amount is not a price": "Der Versandbetrag ist kein Preis",
+ "{title}: reserved on Kleinanzeigen – reserved on willhaben too": "{title}: auf Kleinanzeigen reserviert – auch auf willhaben reserviert",
+ "deleted on Kleinanzeigen (sold there?) – deactivated on willhaben": "auf Kleinanzeigen gelöscht (dort verkauft?) – auf willhaben deaktiviert",
+ "An ad from willhaben is posted through Kleinanzeigen's own ad form in the app's browser; the account above must be logged in. The copy follows the willhaben ad: reserved and active again with it, its title, text and price carried over, deleted once the ad is sold or deleted on willhaben. Reserved on Kleinanzeigen reserves the willhaben ad; deleted there (sold) takes it offline.": "Eine Anzeige von willhaben wird über das Anzeigenformular von Kleinanzeigen im Browser der App eingestellt; das Konto oben muss angemeldet sein. Die Kopie folgt der willhaben-Anzeige: reserviert und wieder aktiv mit ihr, Titel, Text und Preis werden übernommen, gelöscht, sobald die Anzeige auf willhaben verkauft oder gelöscht ist. Auf Kleinanzeigen reserviert, wird die willhaben-Anzeige reserviert; dort gelöscht (verkauft), wird sie deaktiviert."
 }

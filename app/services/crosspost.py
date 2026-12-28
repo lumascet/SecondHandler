@@ -13,7 +13,8 @@ sync() keeps the two sites in step, hourly and right after the app changes an ad
   nothing changed, also when the sites keep a text slightly differently;
 - an ad not for sale on willhaben (reserved, sold, offline, expired, deleted) hides the Vinted item; once it is for
   sale again the item is shown again – only one the app hid, never one the owner hid on Vinted;
-- an item sold or reserved on Vinted reserves the ad here and on willhaben, with a push.
+- an item reserved on Vinted reserves the ad here and on willhaben, with a push; one sold or deleted there takes the
+  willhaben ad offline (deactivated, 12-21), with a push.
 Nothing is deleted on Vinted: hiding can be undone."""
 from __future__ import annotations
 
@@ -24,7 +25,7 @@ from typing import Any
 
 from sqlmodel import col, select
 
-from app.db import MyAd, session, utcnow
+from app.db import MyAd, current_ad, session, utcnow
 from app.i18n import t
 from app.llm.base import get_backend
 from app.platforms import vinted_listing as vl
@@ -138,8 +139,9 @@ async def choose_colors(colors: list[dict[str, Any]], about: str) -> list[int]:
 
 
 def _set(ad_id: str, **fields: Any) -> None:
+    """On the live copy of a renewed ad (the link moved there, my_ads._move_to_new_id), never back on the old row."""
     with session() as db:
-        row = db.get(MyAd, ad_id)
+        row = current_ad(db, ad_id)
         if row is not None:
             row.vinted = {**(row.vinted or {}), **fields}
             db.add(row)
@@ -553,7 +555,8 @@ async def sync(only: list[str] | None = None) -> dict[str, int]:
                 and not not_for_sale(row):
             if (content := await _willhaben_content(ad_id)) is not None:
                 want[ad_id] = content
-    counts = {"updated": 0, "to_willhaben": 0, "hidden": 0, "shown": 0, "reserved": 0, "gone": 0, "new": 0}
+    counts = {"updated": 0, "to_willhaben": 0, "hidden": 0, "shown": 0, "reserved": 0, "offline": 0, "gone": 0,
+              "new": 0}
     async with vl.Upload() as up:
         listed, complete = await up.wardrobe_all()
         # the ads only on Vinted follow their Vinted state on every sync, "Sync now" too (10-28: an item published on
@@ -571,10 +574,21 @@ async def sync(only: list[str] | None = None) -> dict[str, int]:
                 if complete:
                     _set(ad_id, state="gone", checked=utcnow().isoformat())
                     counts["gone"] += 1
+                    if was_listed(v):                     # deleted on Vinted: offline on willhaben too (12-21)
+                        from app.services import my_ads
+                        counts["offline"] += my_ads.off_after_other_site(
+                            ad_id, t("deleted on Vinted – deactivated on willhaben"))
                 continue
             state, was = vl.item_state(item), v.get("state")
             try:
-                if state in ("sold", "reserved") and was not in ("sold", "reserved") and row is not None \
+                if state == "sold" and was != "sold" and row is not None and row.status == "active" \
+                        and not row.sale_status:
+                    # sold on Vinted: offline on willhaben (12-21: deactivated, which "Activate" undoes)
+                    from app.services import my_ads
+                    if my_ads.off_after_other_site(ad_id, t("sold on Vinted – deactivated on willhaben")):
+                        counts["offline"] += 1
+                    row = sold.ad_row(ad_id)
+                elif state == "reserved" and was not in ("sold", "reserved") and row is not None \
                         and row.status == "active" and not row.sale_status:
                     sold.reserve(ad_id, None)               # here and, as a job, on willhaben
                     counts["reserved"] += 1
@@ -608,6 +622,11 @@ async def sync(only: list[str] | None = None) -> dict[str, int]:
             _set(ad_id, state=state, url=item_url(v["id"], state), checked=utcnow().isoformat(), error=None)
             _clear_old_error(ad_id)
     return {k: n for k, n in counts.items() if n}
+
+
+def was_listed(v: dict[str, Any]) -> bool:
+    """The item was published on Vinted (not a draft the owner never put online): its disappearing is a deletion."""
+    return v.get("state") in ("active", "reserved", "hidden", "sold")
 
 
 def _clear_old_error(ad_id: str) -> None:

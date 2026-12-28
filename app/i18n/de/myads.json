@@ -77,5 +77,8 @@
  "On": "An",
  "Off – pickup only": "Aus – nur Abholung",
  "preselected: Settings → Selling": "Vorauswahl: Einstellungen → Verkauf",
- "used when you list it there": "gilt beim Einstellen dort"
+ "used when you list it there": "gilt beim Einstellen dort",
+ "willhaben created the new ad but did not publish it ({error}) – the next try finishes it": "willhaben hat die neue Anzeige angelegt, aber nicht veröffentlicht ({error}) – der nächste Versuch stellt sie fertig",
+ "renewed on willhaben (was {id}): linked to the other sites": "auf willhaben erneuert (war {id}): mit den anderen Plattformen verknüpft",
+ "Taken offline on willhaben": "Auf willhaben deaktiviert"
 }

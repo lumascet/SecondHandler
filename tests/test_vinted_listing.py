@@ -208,11 +208,11 @@ async def test_an_own_ad_becomes_a_vinted_draft(monkeypatch, tmp_path):
     assert "already on Vinted" in await crosspost.to_vinted("501")    # never a second draft
     assert len(FakeUpload.saved) == 1
     monkeypatch.setattr(crosspost, "_willhaben_content", _no_content)
-    reserved = []
-    from app.services import sold
-    monkeypatch.setattr(sold, "reserve", lambda ad_id, buyer: reserved.append(ad_id))
-    assert (await crosspost.sync())["reserved"] == 1                 # sold on Vinted: reserved on willhaben
-    assert reserved == ["501"]
+    off = []
+    from app.services import my_ads
+    monkeypatch.setattr(my_ads, "off_after_other_site", lambda ad_id, message: off.append((ad_id, message)) or True)
+    assert (await crosspost.sync())["offline"] == 1                  # sold on Vinted: deactivated on willhaben (12-21)
+    assert off == [("501", "sold on Vinted – deactivated on willhaben")]
     with session() as db:
         assert db.get(MyAd, "501").vinted["state"] == "sold"
 

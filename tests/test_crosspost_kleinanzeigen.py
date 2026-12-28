@@ -375,10 +375,14 @@ async def test_enqueue_refuses_a_second_listing(monkeypatch, tmp_path):
 
 
 async def test_sync_reserves_when_sold_and_activates_again(monkeypatch, tmp_path):
+    """Within the hour after a sale the copy is only reserved (a sale undone keeps it; after the hour it is deleted,
+    test_kleinanzeigen_both_ways)."""
+    from app.db import utcnow
     _setup(monkeypatch, tmp_path)
     _set_ka(id="9001", state="active", url="https://www.kleinanzeigen.de/s-anzeige/9001")
     with session() as db:
-        db.get(MyAd, "601").status = "sold"
+        row = db.get(MyAd, "601")
+        row.status, row.sale_at = "sold", utcnow()
         db.commit()
     FakeOwnAds.listed = [{"id": "9001", "state": "active", "title": "x"}]
     assert (await ka.sync())["reserved"] == 1
@@ -462,15 +466,19 @@ async def test_a_check_with_several_candidates_is_left_for_the_owner(monkeypatch
     assert _ka()["state"] == "check" and not _ka().get("id") and "2 own ads" in _ka()["error"]
 
 
-async def test_a_deleted_willhaben_ad_with_a_live_copy_is_reserved_there(monkeypatch, tmp_path):
+async def test_a_deleted_willhaben_ad_takes_its_copy_along(monkeypatch, tmp_path):
+    """12-21, the owner's choice: deleted on willhaben, deleted on Kleinanzeigen – and the row kept only for the copy
+    goes with it."""
     _setup(monkeypatch, tmp_path)
     _set_ka(id="9001", state="active")
     with session() as db:
         db.get(MyAd, "601").status = "deleted"
         db.commit()
     FakeOwnAds.listed = [{"id": "9001", "state": "active", "title": "x"}]
-    assert (await ka.sync())["reserved"] == 1
-    assert FakeOwnAds.done == [("reserve", "9001")] and _ka()["state"] == "reserved"
+    assert (await ka.sync())["deleted"] == 1
+    assert FakeOwnAds.done == [("delete", "9001")]
+    with session() as db:
+        assert db.get(MyAd, "601") is None
 
 
 def test_a_willhaben_ad_gone_keeps_its_row_only_with_a_live_copy(monkeypatch, tmp_path):
@@ -808,3 +816,91 @@ def test_the_settings_card_saves_mode_and_amounts():
         assert get_setting("kleinanzeigen_ship_small") == "5.50"         # not a price: nothing saved
         page = c.get("/settings/kleinanzeigen").text
         assert 'name="ship_small" value="5,50"' in page and 'value="pickup" selected' in page
+
+
+# ------------------------------------------------------------------ a renewed willhaben ad (new id): one listing
+async def test_a_renewed_ad_in_review_keeps_its_copy_on_kleinanzeigen_online(monkeypatch, tmp_path):
+    """12-21: a renewed ad (new id) is "Passiv" while willhaben reviews it. It took the old ad's publishing date along,
+    so it counted as deactivated long ago and the copy on Kleinanzeigen was reserved. A renewal is a fresh start."""
+    from datetime import timedelta
+    from app.db import utcnow
+    _setup(monkeypatch, tmp_path)
+    _set_ka(id="9001", state="active")
+    with session() as db:
+        db.get(MyAd, "601").published_at = utcnow() - timedelta(days=40)
+        db.commit()
+    my_ads._move_to_new_id("601", "602")
+    with session() as db:
+        new = db.get(MyAd, "602")
+        new.status = "Passiv"                          # as the account import shows it during willhaben's review
+        db.add(new)
+        db.commit()
+    FakeOwnAds.listed = [{"id": "9001", "state": "active", "title": "x"}]
+    assert await ka.sync() == {} and FakeOwnAds.done == []
+    assert _ka("602")["state"] == "active" and _ka("602")["id"] == "9001"
+    assert "602" in my_ads.in_review()                 # and the review check looks at it until it is online
+
+
+async def test_a_step_finishing_after_the_renewal_lands_on_the_new_ad(monkeypatch, tmp_path):
+    """A sync or reserve job that started on the old id and finishes after the renewal moved the link: what it learnt
+    belongs to the live ad – else the new ad forgets that the app reserved the copy and never activates it again."""
+    _setup(monkeypatch, tmp_path)
+    _set_ka(id="9001", state="active")
+    my_ads._move_to_new_id("601", "602")
+    ka._set("601", state="reserved", hidden_by="app")
+    with session() as db:
+        assert db.get(MyAd, "601").kleinanzeigen is None
+    assert _ka("602")["state"] == "reserved" and _ka("602")["hidden_by"] == "app"
+    FakeOwnAds.listed = [{"id": "9001", "state": "reserved", "title": "x"}]
+    assert (await ka.sync())["activated"] == 1 and FakeOwnAds.done == [("activate", "9001")]
+
+
+async def test_a_sync_never_acts_for_an_ad_renewed_meanwhile(monkeypatch, tmp_path):
+    """The sync reads its ads first: one renewed while it runs is the new row's business (expired old row: no reserve)."""
+    _setup(monkeypatch, tmp_path)
+    _set_ka(id="9001", state="active")
+    tracked = ka._tracked()
+    with session() as db:
+        db.get(MyAd, "601").status = "expired"
+        db.commit()
+    my_ads._move_to_new_id("601", "602")
+    counts = {"linked": 0, "reserved": 0, "activated": 0, "gone": 0, "failed": 0}
+    listed = [{"id": "9001", "state": "active", "title": "x"}]
+    async with kl.OwnAds() as own:
+        await ka._sync_one(own, "601", tracked["601"], listed, {"9001": listed[0]}, counts)
+    assert FakeOwnAds.done == [] and counts["reserved"] == 0 and _ka("602")["state"] == "active"
+    with session() as db:
+        assert db.get(MyAd, "601").kleinanzeigen is None              # nothing written back onto the old row
+
+
+async def test_a_renewal_makes_the_other_sites_follow_at_once(monkeypatch, tmp_path):
+    _setup(monkeypatch, tmp_path)
+    _set_ka(id="9001", state="reserved", hidden_by="app")
+    followed = []
+    monkeypatch.setattr(ka, "schedule_sync", lambda ad_id: followed.append(ad_id))
+    my_ads._move_to_new_id("601", "602")
+    assert followed == ["602"]
+
+
+async def test_the_account_import_of_a_renewed_ad_in_review_reserves_nothing(monkeypatch, tmp_path):
+    """The same through willhaben's account list: the new copy "Passiv" in review, no start date yet."""
+    from datetime import timedelta
+    from app.db import utcnow
+    from app.willhaben.account import parse_my_adverts
+    _setup(monkeypatch, tmp_path)
+    _set_ka(id="9001", state="active")
+    with session() as db:
+        db.get(MyAd, "601").published_at = utcnow() - timedelta(days=40)
+        db.commit()
+    my_ads._move_to_new_id("601", "602")
+    ad = {"adTypeId": 67, "id": "602", "uuid": "u", "description": "Lenovo ThinkPad T14 i5", "productId": 67,
+          "startDate": None, "endDate": None,
+          "advertStatus": {"description": "Passiv", "id": "passive", "rejectReason": None, "statusId": 50},
+          "advertImageList": {"advertImage": []}, "attributes": {"attribute": []}, "verticalId": 5}
+    ads = parse_my_adverts({"props": {"pageProps": {"initialUserAdsList": {"totalNumberOfAdvertDetails": 1,
+        "verticalList": [{"verticalId": 5, "verticalName": "Marktplatz", "advertDetails": [ad]}]}}}})
+    await my_ads.import_from_account(ads)
+    with session() as db:
+        assert db.get(MyAd, "602").status == "Passiv"
+    FakeOwnAds.listed = [{"id": "9001", "state": "active", "title": "x"}]
+    assert await ka.sync() == {} and FakeOwnAds.done == []
